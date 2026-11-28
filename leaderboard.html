@@ -245,10 +245,10 @@ if ("serviceWorker" in navigator) {
   .lb-pane p{ margin:0 0 6px; font:500 12px/1.45 'Inter',sans-serif; color:var(--text-dim); }
   .lb-pane .lb-c{ font:500 12.5px/1.75 'Inter',sans-serif; grid-template-columns:120px 64px; }
   /* ---- the submission rules and the Submit a VOD link, at the bottom: plain text */
-  .lb-sub{ margin:18px 0 0; padding-top:14px; border-top:1px solid var(--border); font:500 12.5px/1.6 'Inter',sans-serif; color:var(--text); }
+  .lb-sub{ margin:18px 0 0; padding-top:14px; border-top:1px solid var(--border); font:500 12.5px/1.6 'Inter',sans-serif; color:var(--text); text-align:center; }
   .lb-sub b{ display:block; font:800 13px 'Manrope',sans-serif; margin-bottom:2px; }
-  .lb-sub ul{ margin:0 0 6px; padding-left:18px; }
-  .lb-sub a{ font:700 13px 'Manrope',sans-serif; color:var(--blue); text-decoration:none; }
+  .lb-sub ul{ margin:0 0 8px; padding:0; list-style:none; }   /* centred lines read better without bullets */
+  .lb-sub a{ font:800 16px 'Manrope',sans-serif; color:var(--blue); text-decoration:none; }
   .lb-sub a:hover{ text-decoration:underline; text-underline-offset:3px; }
   @media (max-width:560px){ .lb-band{ grid-template-columns:1fr; gap:8px; } .lb-how-body{ display:none; } .lb-how-m{ display:block; }
     .lb-how{ width:auto; } }
