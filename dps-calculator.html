@@ -1646,8 +1646,18 @@ if ("serviceWorker" in navigator) {
   @media (min-width:900px) and (max-width:1099px){   /* narrow three-column desktop: the grid gets the column's full width */
     .team-r2-body{ grid-template-columns:minmax(0, 1fr); } .team-r2-body .team-r2-boss{ display:none; }
     .team-r2-boss-alt{ display:inline-flex !important; }
-    .team-stat-table tr.team-wide td:first-child{ width:1%; }   /* hot swaps: the label as narrow as it goes, the swaps wrap after the icons - so Attackers keeps its third of the width */
-    .team-stat-table tr.team-wide .team-sub-item{ white-space:normal; display:inline; }
+  }
+  /* desktop Attackers: a block (not a table, which grew past its column to fit the swaps) */
+  @media (min-width:900px){
+    .team-stat-table > tbody[data-grp=main]{ display:block; }
+    .team-stat-table > tbody[data-grp=main] > tr.dps-stat-group, .team-stat-table > tbody[data-grp=main] > tr.dps-stat-group > th{ display:block; }
+    .team-stat-table > tbody[data-grp=main]:not(.is-folded) > tr:not(.dps-stat-group){ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+      column-gap:10px; border-top:1px solid var(--border); }
+    .team-stat-table > tbody[data-grp=main] > tr:not(.dps-stat-group) > td{ display:block; box-sizing:border-box; min-width:0; width:auto; border-top:none; }
+    .team-stat-table > tbody[data-grp=main] > tr.team-ro-row > td{ flex:1 1 100%; }
+    .team-stat-table > tbody[data-grp=main] > tr.team-wide > td:first-child{ flex:1 1 100%; padding-bottom:2px; }   /* Hot swaps: the label, then the swaps one to a line */
+    .team-stat-table > tbody[data-grp=main] > tr.team-wide > td:last-child{ flex:1 1 100%; text-align:left; padding-top:0; }
+    .team-stat-table > tbody[data-grp=main] > tr.dps-stat-group + tr{ border-top:none; }
   }
   .team-behavior-row > .dt-main-tg{ display:none !important; }   /* phones: the main DPS's switches stay in its row */
   @media (min-width:561px){ body.ct-mode-team .team-behavior-row > .dt-main-tg{ display:inline-flex !important; } }
