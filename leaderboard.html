@@ -605,8 +605,10 @@ applyTheme(initialTheme);
     runs.forEach(r => {
       if(!r.Player || !(r.Star in BASE)) return;
       const p = who(r.Player), k = norm(p);
-      const e = P[k] || (P[k] = { handle: p, stars: {}, yt: "" });
+      const e = P[k] || (P[k] = { handle: p, stars: {}, yt: "", x: false, vod: "" });
       if(!e.yt && /youtu/.test(r.Link)) e.yt = r.Player;
+      if(/(^|\/\/)(www\.)?(x|twitter|fixupx|fxtwitter|vxtwitter)\.com\//i.test(r.Link)) e.x = true;
+      if(!e.vod) e.vod = r.Link;   // for a raider named only in a run's Notes
       (e.stars[r.Star] = e.stars[r.Star] || new Set()).add(r.Link.replace(/[?&]si=[^&]*/, ""));
     });
     const list = Object.values(P).map(e => {
@@ -615,7 +617,7 @@ applyTheme(initialTheme);
       const top = STARS.find(s => n(s));
       const points = base + (top ? BONUS[top] : 0);
       const tier = (TIERS.find(([, m]) => points >= m) || [""])[0];
-      return { handle: e.handle, name: (n => { const h = e.handle.replace(/^@/, ""); return !n ? h : n.toLowerCase() === h.toLowerCase() && n === n.toLowerCase() ? h : n; })(nameOf[e.handle.toLowerCase()]), url: linkOf[norm(e.handle)] || (e.yt ? "https://www.youtube.com/" + e.yt : "https://x.com/" + e.handle.replace(/^@/, "")), points, tier };
+      return { handle: e.handle, name: (n => { const h = e.handle.replace(/^@/, ""); return !n ? h : n.toLowerCase() === h.toLowerCase() && n === n.toLowerCase() ? h : n; })(nameOf[e.handle.toLowerCase()]), url: linkOf[norm(e.handle)] || (e.yt ? "https://www.youtube.com/" + e.yt : e.x || !e.vod ? "https://x.com/" + e.handle.replace(/^@/, "") : e.vod), points, tier };
     }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
     host.innerHTML = how() + TIERS.map(([t, m, c]) => {
       const L = list.filter(x => x.tier === t); if(!L.length) return "";
@@ -625,7 +627,7 @@ applyTheme(initialTheme);
           const need = !up ? `<span class="lb-need">Top rank</span>` : `<span class="lb-need" style="--nc:var(${up[2]})">`
             + (isJa() ? `<em>${up[0]}</em>まであと${up[1] - x.points}ポイント` : `${up[1] - x.points} points to <em>${up[0]}</em>`) + `</span>`;
           return `<div class="lb-pw"><button type="button" class="lb-p" aria-expanded="false"><b>${esc(x.name)}</b><small>${esc(x.handle)}</small></button>`
-            + `<div class="lb-pop" hidden>${need}<a href="${esc(encodeURI(x.url))}" target="_blank" rel="noopener noreferrer"><span>${/youtube/.test(x.url) ? "YouTube channel" : "X profile"}</span> ↗</a></div></div>`;
+            + `<div class="lb-pop" hidden>${need}<a href="${esc(encodeURI(x.url))}" target="_blank" rel="noopener noreferrer"><span>${/youtube\.com\/@/.test(x.url) ? "YouTube channel" : /\/\/x\.com\/[^/]+$/.test(x.url) ? "X profile" : "VOD"}</span> ↗</a></div></div>`;
         }).join("")
         + `</div></div>`;
     }).join("")

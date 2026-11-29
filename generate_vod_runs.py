@@ -4,8 +4,10 @@
 Writes:
   csv/vod-authors.csv   Link, Player, Name   - who posted each VOD. A YouTube link is looked up once
                         (YouTube's public oEmbed: the channel's @handle and name, no API key);
-                        an X / fixupx link names its poster in the URL. Rows already here are kept,
-                        so each link is only ever looked up once, and a name fixed by hand stays.
+                        an X / fixupx link names its poster in the URL; any other link (Reddit, a
+                        short link) takes its author from the run's Notes - "Author: name". Rows
+                        already here are kept, so each link is only ever looked up once, and a name
+                        fixed by hand stays.
   csv/vod-runs.csv      Star, Run, Player, Link, Archive - one row per VOD:
                         Run = "Boss | Weather | Adventure effect | Moveset" (NAE = no adventure effect).
 
@@ -36,6 +38,16 @@ def star_of(v):
     return m.group(0) if m else ""
 
 
+def note_author(note):
+    """ "Author: SpiritedBloom" (or "Author: @SpiritedBloom") in a run's Notes -> ("@SpiritedBloom", "SpiritedBloom").
+    The name runs to the next comma, semicolon or "|"."""
+    m = re.search(r"author\s*:\s*([^,;|\n]+)", note or "", re.I)
+    if not m:
+        return None
+    name = m.group(1).strip().lstrip("@").strip()
+    return ("@" + re.sub(r"\s+", "", name), name) if name else None
+
+
 def youtube_id(u):
     m = re.search(r"(?:youtu\.be/|[?&]v=|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})", u)
     return m.group(1) if m else None
@@ -64,17 +76,37 @@ def main():
             known[r["Link"]] = (r["Player"], r["Name"])
     by_video = {youtube_id(l): v for l, v in known.items() if youtube_id(l)}
 
+    # "Author: ..." in a run's Notes, by link - read first, so every run with that link gets it
+    noted = {}
+    for f, _ in ARCHIVES:
+        rows = list(csv.reader(open(ROOT / f, encoding="utf-8-sig")))
+        h = rows[0]
+        if "Link" not in h or "Notes" not in h:
+            continue
+        il, inote = h.index("Link"), h.index("Notes")
+        for r in rows[1:]:
+            if len(r) > inote and len(r) > il and r[il].strip():
+                na = note_author(r[inote])
+                if na:
+                    noted.setdefault(r[il].strip(), na)
+
     runs, looked, failed = [], 0, 0
     for f, arch in ARCHIVES:
         rows = list(csv.reader(open(ROOT / f, encoding="utf-8-sig")))
         h = rows[0]
         i = {k: h.index(k) for k in ["Boss Name", "Star", "Weather", "FM", "CM", "Link"]}   # FM / CM: the first pair is the boss's
         iae = next(j for j, k in enumerate(h) if "dventure" in k)
+        inote = h.index("Notes") if "Notes" in h else None
         for r in rows[1:]:
             if len(r) <= i["Link"] or not r[i["Link"]].strip():
                 continue
             link = r[i["Link"]].strip()
-            if link not in known:
+            na = note_author(r[inote]) if inote is not None and len(r) > inote else None
+            na = na or noted.get(link)   # another run with the same link may carry the note
+            if na:   # the Notes name the author: that, whatever the link (a name already set for that player stays)
+                old = known.get(link)
+                known[link] = old if old and old[0].lower() == na[0].lower() else na
+            elif link not in known:
                 vid, xh = youtube_id(link), x_handle(link)
                 if xh:
                     known[link] = (xh, xh.lstrip("@"))
