@@ -909,6 +909,7 @@ if ("serviceWorker" in navigator) {
   .beta-about-body .beta-h{ font-weight:800; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim); margin:12px 0 4px; }
   .beta-about-body ul{ margin:0 0 4px; padding-left:18px; }
   .beta-about-body li{ margin:0 0 4px; }
+  .beta-note{ margin:-8px 0 16px; font:600 12.5px/1.5 'Inter',sans-serif; color:var(--text-dim); }
   /* ============ CT + MAIN DPS (test mode) ============ */
   .team-only{ display:none; }
   body.ct-mode-team .team-only{ display:block; }
@@ -2438,12 +2439,13 @@ if ("serviceWorker" in navigator) {
   <details class="mod-details team-only beta-about" id="betaAbout">
     <summary class="mod-summary"><span class="beta-i" aria-hidden="true">i</span>About this beta</summary>
     <div class="beta-about-body">
-      <p class="beta-build">Build 2026-11-18 · catch tank Dodge FM, phone Double CT</p>
+      <p class="beta-build">Build 2026-11-30 · back-to-back charge moves (beta)</p>
       <p>A turn-by-turn simulation of one raid with your battle party - a guide for comparing setups, not a prediction of a real run. Each Calculate is a new random fight.</p>
       <p class="beta-h">How the fight plays out</p>
       <ul>
         <li><b>Party</b>: a main DPS, up to five support DPS and up to five kinds of catch tank (or none, for hot swaps only). Swaps take 0.5s.</li>
-        <li><b>Boss</b>: starts on 0 energy and gains it from its fast moves and half the damage it takes. Once it has the energy it uses its charge move at the Aggression chance, never twice in a row.</li>
+        <li><b>Boss</b>: starts on 0 energy and gains it from its fast moves and half the damage it takes. Once it has the energy it uses its charge move at the Aggression chance, never twice in a row - unless <b>Back-to-back charge moves (beta)</b> is on.</li>
+        <li><b>Back-to-back charge moves (beta)</b>: a charge move straight after another starts a new rotation. The next catch tank catches it (the one in fires first if there's time, otherwise it doubles back after). If no catch tank can, the Pok&eacute;mon in dodges when it survives and still gets its charge move off; otherwise a low-HP catch tank is sacrificed and the one that was in swaps back.</li>
         <li><b>Catch tanks</b> swap in as the boss's charge move lands, fire their set charge moves and swap back, each swap timed for the best DPS. Once the fresh ones are used, a healthy one can catch again. <b>Double catch</b> catches twice and fires on both catches' energy; <b>Dodge FM</b> dodges the fast move after each catch.</li>
         <li><b>Attackers</b> sponge a charge move when it's safe: they survive it, keep at least 90% of its energy while catch tanks remain, and can fire before the boss's next one. With <b>Can dodge</b> they dodge first, up to <b>Max Dodges</b> (25% of the damage, 1.0s).</li>
         <li><b>Hot swaps</b>: when the attacker in can't safely take the next charge move or live to land its own, it fires what it's building if it can, and the next attacker comes in with full HP and no energy. <b>Soft</b> lets attackers borrow each other's unused catch tanks; <b>Strict</b> doesn't. <b>Doubling back</b> swaps to a support to avoid overflow when that deals more damage; <b>Juice main DPS</b> goes in for one more charge move when it can live to land it.</li>
@@ -2455,12 +2457,13 @@ if ("serviceWorker" in navigator) {
       </ul>
       <p class="beta-h">Not modelled yet</p>
       <ul>
-        <li>Multi-player buffs (including the Primal / Mega boost), back-to-back boss charge moves and trailing catch tanks.</li>
+        <li>Multi-player buffs (including the Primal / Mega boost) and trailing catch tanks.</li>
       </ul>
     </div>
   </details>
   <button type="button" class="tour-btn" onclick="startTour()" title="A tutorial tour of the Battle Simulator">Tutorial Tour</button>
   </div>
+  <p class="beta-note team-only">The battle simulator is accurate up to 5.5 &#11088; difficulty raids, additional preparation is recommended at 6 &#11088; or higher</p>
 
   
   <!-- STEP 1: SIDE BY SIDE -->
@@ -2742,14 +2745,11 @@ if ("serviceWorker" in navigator) {
       <div class="po-parties" id="ctPartyList"></div>
       <input type="hidden" id="ctParty" value="">
     </div>
-    <!-- Back-to-back charge moves (beta): switched off while its logic is reassessed. The section and its
-         checkbox stay in the page (hidden) so saved setups and links that carry it still load. -->
-    <div class="tb-group" hidden style="display:none">
-      <div class="tb-group-head">Catch tank behavior</div>
+    <!-- Back-to-back charge moves (beta) -->
+    <div class="tb-group">
+      <div class="tb-group-head">Boss charge moves</div>
       <div class="team-behavior-row">
-
-
-      <label class="check-item" title="The boss may cast a charge move straight after another. Catch tanks adapt: the one in fires first and the next catches it if there is time, otherwise the next catches it now and the first doubles back; with none left, the catch tank dodges, or the main DPS dodges, or a low-HP catch tank is sacrificed."><input type="checkbox" id="ctB2B"> Back-to-back charge moves (beta)</label>
+      <label class="check-item" title="The boss may use a charge move straight after another. That one starts a new rotation: the next catch tank catches it (the one in fires first if there's time, otherwise it doubles back after). If no catch tank can, the Pok&eacute;mon in dodges it when it survives and still gets its charge move off; otherwise a low-HP catch tank is sacrificed and the one that was in swaps back."><input type="checkbox" id="ctB2B"> Back-to-back charge moves (beta)</label>
       </div>
     </div>
   </div>
@@ -4491,8 +4491,17 @@ function teamStep(S, R, P, snap){
       // to it (the game then swaps to the first living slot)
       // (only with nobody to hot swap to: a support DPS coming in fresh takes it for one swap,
       // keeps the catch tank, and gains the energy - better than a sacrifice and two swaps)
-      if(P.b2b && !tanksLeft && !hasNext() && S.mons[0].hp <= P.main.bossCmDmg){
+      if(P.b2b && B.prevWasCM && !tanksLeft && !hasNext() && S.mons[0].hp <= P.main.bossCmDmg){
         const free = Math.max(t, hm.busyUntil, S.swap ? S.swap.until : 0);
+        // it dodges if it survives the dodged hit and still gets its charge move off (whatever the Max
+        // Dodges count - the other way is sacrificing a catch tank); else a catch tank is sacrificed
+        if(free + TEAM_DODGE_TICKS <= land && teamMainCanKeepGoing(S, P, t, land, true)){
+          dec.outcome = "main-dodge";
+          S.pendingDodge = { cast: t, land, latest: land - TEAM_DODGE_TICKS };
+          S.mainDodges++; S.awaitMainCM = true;
+          R.events.push({ t, kind: "boss", text: `${P.bossCM.n} (back-to-back) → no catch tank left; ${P.main.name} dodges it`, ev: { type: "bossCM", to: 0, how: "b2b-lastdodge", b2b: true } });
+          return;
+        }
         const canDodgeNow = dodgesLeft && S.mons[0].hp > P.main.bossCmDmgDodged && free + TEAM_DODGE_TICKS <= land;
         const sac = S.mons.findIndex((x, i) => i > 0 && x.tank && x.used && x.hp > 0 && x.hp <= P.tanks[x.type].bossCmDmg && !S.returnTanks.includes(i));
         if(!canDodgeNow && sac > 0 && free + TEAM_SWAP_TICKS <= land){
@@ -4569,12 +4578,13 @@ function teamStep(S, R, P, snap){
     // Back-to-back charge moves: the player checks whether the catch tank in can release its charge
     // move before this hit lands. If it can, it finishes and the next catch tank swaps straight in
     // to intercept (two smaller catch tank turns); if not, the next catch tank swaps in now and the
-    // first doubles back once that one is done. With no catch tank left: the catch tank dodges; or
-    // the main DPS comes back and dodges; or a low-HP catch tank is sacrificed (the game then
-    // swaps to the first living slot - the main DPS - before the first catch tank can come back).
+    // first doubles back once that one is done. With no catch tank able to: the catch tank dodges if it
+    // survives and still fires; or a low-HP catch tank is sacrificed (the game then swaps to the first
+    // living slot - the main DPS - before the first catch tank can come back). Only a true back-to-back
+    // (straight after the boss's last charge move) - a later one plays as with the setting off.
     // (the same in a sponge / dodge probe as in the run - a probe that handled it differently
     // predicted timings the run then missed)
-    if(P.b2b){
+    if(P.b2b && B.prevWasCM){
       const TT = P.tanks[hm.type], free = Math.max(t, hm.busyUntil), freshLeft = !noTankLeft();
       const left = Math.max(0, TT.casts - hm.cmCasts);
       let done = free, e = hm.energy;
@@ -4609,20 +4619,21 @@ function teamStep(S, R, P, snap){
         return;
       }
       if(!freshLeft){
-        if(hm.hp > Math.floor(TT.bossCmDmg * 0.25) && free + TEAM_DODGE_TICKS <= land){
+        // No catch tank can take it: the catch tank in dodges if it survives the dodged hit and still gets
+        // off the charge move it is building (the boss's fast moves until then counted); else a low-HP
+        // catch tank is sacrificed and it swaps back after
+        const dodgeFires = () => {
+          if(left <= 0) return false;
+          const hit = Math.floor(TT.bossCmDmg * 0.25), hpAfter = hm.hp - hit;
+          if(hpAfter <= 0) return false;
+          const e = Math.min(100, hm.energy + energyFromDamage(hit)), missing = Math.max(0, TT.cmCost - e);
+          const win = Math.ceil(missing / TT.fm.energy) * TT.fm.ad + TT.cm.ad;
+          return hpAfter > Math.ceil(win / (P.bossFM.ad + 4)) * TT.bossFmDmg;
+        };
+        if(dodgeFires() && free + TEAM_DODGE_TICKS <= land){
           S.tankDodge = { who: holder, cast: t, land, started: false };
           dec.outcome = "tank-dodge"; dec.tank = holder;
           say("b2b-tankdodge", `no catch tank left; ${teamLabel(P, holder)} dodges it`, { to: holder });
-          return;
-        }
-        const main = S.mons[0];
-        if(P.mainDodges && (P.dodgeLimit === 0 || S.mainDodges < P.dodgeLimit) && main.hp > P.main.bossCmDmgDodged && free + TEAM_SWAP_TICKS + TEAM_DODGE_TICKS <= land){
-          S.mainDodges++;   // counts toward "Max Dodges", as any other dodge
-          S.pendingSwap = { to: 0, latest: land - TEAM_DODGE_TICKS - TEAM_SWAP_TICKS, second: false };   // back just in time to dodge
-          S.pendingDodge = { cast: t, land, latest: land - TEAM_DODGE_TICKS };
-          if(left > 0 && !S.returnTanks.includes(holder)){ S.returnTanks.push(holder); S.returnAfter = Math.max(S.returnAfter, land); }
-          dec.outcome = "main-dodge"; dec.b2b = true;
-          say("b2b-maindodge", `no catch tank left; back to ${P.main.name} to dodge it`, { to: 0 });
           return;
         }
         // the one to sacrifice: a used, low-HP catch tank - one that has already fired, before one
@@ -4822,6 +4833,7 @@ function teamStep(S, R, P, snap){
     else B.energy = Math.min(100, B.energy + P.bossFM.energyGain);
     const mv = cm ? P.bossCM : P.bossFM;
     B.inFlight = { cm, cast: t, land: t + mv.ad, elig };
+    B.prevWasCM = B.lastWasCM;   // (onBossCM: is this one back-to-back?)
     B.lastWasCM = cm;
     if(cm){ onBossCM(t + mv.ad); if(S.ended || (S.probe && S.probe.done)) return; }
   }
@@ -5324,7 +5336,7 @@ function runTeamSim(c){
     oneMore: !!(document.getElementById("ctAllIn") || {}).checked,
     juice: !!(document.getElementById("ctJuice") || {}).checked,
     doubleBack: true,   // doubling back is part of every rotation with a support DPS (no setting)
-    b2b: false,   // back-to-back charge moves: off while the logic is reassessed (the setting is ignored)
+    b2b: !!(document.getElementById("ctB2B") || {}).checked,   // Back-to-back charge moves (beta)
     // the main DPS always sponges (when its place in the order comes, after its dodges)
     qty: monMeta.length - 1, aggro: c.aggro, mainAbsorbs: true,
     cmBuffer: false,   // CM Buffer isn't part of the Beta any more (removed from its card); old links' value is ignored
@@ -5743,6 +5755,7 @@ function teamLogLine(P, e){
         : v.how === "b2b-split" ? `<b class="team-b2b">back-to-back</b> &middot; ${ico(v.from)} fires first, then ${ico(v.to)} catches it`
         : v.how === "b2b-back" ? `<b class="team-b2b">back-to-back</b> &middot; ${ico(v.to)} catches it now${v.back ? `, ${ico(v.from)} doubles back after` : ""}`
         : v.how === "b2b-tankdodge" ? `<b class="team-b2b">back-to-back</b> &middot; no catch tank left &middot; ${ico(v.to)} dodges it`
+        : v.how === "b2b-lastdodge" ? `<b class="team-b2b">back-to-back</b> &middot; no catch tank left &middot; ${ico(0)} dodges it`
         : v.how === "b2b-maindodge" ? `<b class="team-b2b">back-to-back</b> &middot; no catch tank left &middot; back to ${ico(0)} to dodge it`
         : v.how === "lethal-sacrifice" ? `would knock ${ico(0)} out &middot; no catch tank left &middot; ${ico(v.to)} is sacrificed`
         : v.how === "b2b-sacrifice" ? `<b class="team-b2b">back-to-back</b> &middot; no catch tank left &middot; ${ico(v.to)} is sacrificed`
