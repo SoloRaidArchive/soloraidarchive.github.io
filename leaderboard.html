@@ -599,7 +599,8 @@ applyTheme(initialTheme);
     if(!runs.length){ host.innerHTML = `<div class="lb-empty">The leaderboard couldn't be loaded. Try refreshing the page.</div>`; return; }
     const nameOf = {}; authors.forEach(a => { nameOf[a.Player.toLowerCase()] = a.Name; });
     const alias = {}; aliases.forEach(a => { alias[norm(a.Alias)] = a.Player; });
-    const linkOf = {}; links.forEach(l => { if(l.Player && l.Link) linkOf[norm(l.Player)] = l.Link; });   // a player's own pick of link, over their YouTube channel
+    const linkOf = {}; links.forEach(l => { if(l.Player && l.Link) linkOf[norm(l.Player)] = l.Link; });
+    const colorOf = {}; links.forEach(l => { const c = (l.Color || "").trim(); if(l.Player && /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(c)) colorOf[norm(l.Player)] = c; });   // a name's own colour   // a player's own pick of link, over their YouTube channel
     const canon = {}, who = h => { const p = alias[norm(h)] || h; return canon[norm(p)] || (canon[norm(p)] = p); };
     const P = {};
     runs.forEach(r => {
@@ -617,7 +618,7 @@ applyTheme(initialTheme);
       const top = STARS.find(s => n(s));
       const points = base + (top ? BONUS[top] : 0);
       const tier = (TIERS.find(([, m]) => points >= m) || [""])[0];
-      return { handle: e.handle, name: (n => { const h = e.handle.replace(/^@/, ""); return !n ? h : n.toLowerCase() === h.toLowerCase() && n === n.toLowerCase() ? h : n; })(nameOf[e.handle.toLowerCase()]), url: linkOf[norm(e.handle)] || (e.yt ? "https://www.youtube.com/" + e.yt : e.x || !e.vod ? "https://x.com/" + e.handle.replace(/^@/, "") : e.vod), points, tier };
+      return { handle: e.handle, name: (n => { const h = e.handle.replace(/^@/, ""); return !n ? h : n.toLowerCase() === h.toLowerCase() && n === n.toLowerCase() ? h : n; })(nameOf[e.handle.toLowerCase()]), color: colorOf[norm(e.handle)] || "", url: linkOf[norm(e.handle)] || (e.yt ? "https://www.youtube.com/" + e.yt : e.x || !e.vod ? "https://x.com/" + e.handle.replace(/^@/, "") : e.vod), points, tier };
     }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
     host.innerHTML = how() + TIERS.map(([t, m, c]) => {
       const L = list.filter(x => x.tier === t); if(!L.length) return "";
@@ -626,7 +627,7 @@ applyTheme(initialTheme);
           const ti = TIERS.findIndex(([n]) => n === x.tier), up = TIERS[ti - 1];
           const need = !up ? `<span class="lb-need">Top rank</span>` : `<span class="lb-need" style="--nc:var(${up[2]})">`
             + (isJa() ? `<em>${up[0]}</em>まであと${up[1] - x.points}ポイント` : `${up[1] - x.points} points to <em>${up[0]}</em>`) + `</span>`;
-          return `<div class="lb-pw"><button type="button" class="lb-p" aria-expanded="false"><b>${esc(x.name)}</b><small>${esc(x.handle)}</small></button>`
+          return `<div class="lb-pw"><button type="button" class="lb-p" aria-expanded="false"><b${x.color ? ` style="color:${x.color}"` : ""}>${esc(x.name)}</b><small>${esc(x.handle)}</small></button>`
             + `<div class="lb-pop" hidden>${need}<a href="${esc(encodeURI(x.url))}" target="_blank" rel="noopener noreferrer"><span>${/youtube\.com\/@/.test(x.url) ? "YouTube channel" : /\/\/x\.com\/[^/]+$/.test(x.url) ? "X profile" : "VOD"}</span> ↗</a></div></div>`;
         }).join("")
         + `</div></div>`;
