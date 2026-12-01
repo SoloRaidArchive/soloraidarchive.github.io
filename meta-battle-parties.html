@@ -807,16 +807,25 @@ function moveToEnumDyn(moveName){
   let plusSuffix = '';
   const plusMatch = clean.match(/(\++)\s*$/);
   if(plusMatch){
-    plusSuffix = '_PLUS_' + plusMatch[1].length;
+    // "Future Sight++++" is Future Sight+ at mega level 4: the id is FUTURE_SIGHT_PLUS, and the + count
+    // goes in attacker_mega_level (megaLevelDyn)
+    plusSuffix = '_PLUS';
     clean = clean.slice(0, plusMatch.index).trim();
   }
-  let enum_ = clean.toUpperCase().split(/\s+/).join('_') + plusSuffix;
+  // hyphens and apostrophes: X-Scissor -> X_SCISSOR, Power-Up Punch -> POWER_UP_PUNCH
+  let enum_ = clean.replace(/['\u2019.]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') + plusSuffix;
   if(info && info.type === 'Fast') enum_ += '_FAST';
   return enum_;
 }
 
+// a + move's mega level: one per + (1-4); none, level 1
+function megaLevelDyn(moveName){
+  const m = String(moveName || '').trim().replace(/\s*\([^)]*\)\s*$/, '').match(/(\++)\s*$/);
+  return m ? Math.min(4, m[1].length) : 1;
+}
+
 function speciesToEnumDyn(name){
-  let n = name.trim();
+  let n = name.trim().replace(/['\u2019.]/g, '');
   const isShadow = /^shadow\s+/i.test(n);
   if(isShadow) n = n.replace(/^shadow\s+/i, '');
   n = n.replace(/Crowned Zacian/i, 'Zacian Crown').replace(/Crowned Zamazenta/i, 'Zamazenta Crown');
@@ -904,7 +913,9 @@ function buildChespinLinkDyn(sampleRaid, slots){
   params.set('defender', bossEnum);
   params.set('defender_fast_attack', moveToEnumDyn(bossFm));
   params.set('defender_cinematic_attack', moveToEnumDyn(bossCm));
-  params.set('weather', sampleRaid.weather.toUpperCase().split(/\s+/).join('_'));
+  // the archive's weather names, as PokeChespin lists them (Clear is Sunny, Rain is Rainy)
+  const wxId = sampleRaid.weather.toUpperCase().split(/\s+/).join('_');
+  params.set('weather', { CLEAR: 'SUNNY', RAIN: 'RAINY' }[wxId] || wxId);
   params.set('raid_mode', raidMode);
   params.set('adv_effect', sampleRaid.adventureEffect || 'none');
 
@@ -916,6 +927,7 @@ function buildChespinLinkDyn(sampleRaid, slots){
     params.set(`attacker_bonuses${n}`, `extreme,${isShadow},false,0`);
     params.set(`attacker_fast_attack${n}`, moveToEnumDyn(slot.fast));
     params.set(`attacker_cinematic_attack${n}`, moveToEnumDyn(slot.charge));
+    params.set(`attacker_mega_level${n}`, String(Math.max(megaLevelDyn(slot.fast), megaLevelDyn(slot.charge))));
   });
 
   return 'https://pokechespin.net/?' + params.toString();
