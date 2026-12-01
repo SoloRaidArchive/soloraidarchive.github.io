@@ -10158,7 +10158,7 @@ function chespinMoveId(name){
   const info = findMove(clean);
   let plus = "";
   const m = clean.match(/(\++)\s*$/);
-  if(m){ plus = "_PLUS"; clean = clean.slice(0, m.index).trim(); }   // "Future Sight++++" -> FUTURE_SIGHT_PLUS (the + count is the mega level: chespinMegaLevel)
+  if(m){ plus = "_PLUS_" + Math.min(4, m[1].length); clean = clean.slice(0, m.index).trim(); }   // "Dynamic Punch++++" -> DYNAMIC_PUNCH_PLUS_4 (a bare _PLUS loads at level 1)
   let id = clean.replace(/['\u2019.]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "") + plus;   // X-Scissor -> X_SCISSOR
   if(info && info.type === "Fast") id += "_FAST";
   return id;
@@ -10222,7 +10222,8 @@ function chespinPartyUrl(kind){
     p.set(`attacker_bonuses${n}`, `${wx},${sp.shadow},false,0`);
     p.set(`attacker_fast_attack${n}`, chespinMoveId(x.fm));
     p.set(`attacker_cinematic_attack${n}`, chespinMoveId(x.cm));
-    p.set(`attacker_mega_level${n}`, String(Math.max(chespinMegaLevel(x.fm), chespinMegaLevel(x.cm))));
+    const lv = [p.get(`attacker_fast_attack${n}`), p.get(`attacker_cinematic_attack${n}`)].map(id => +((id.match(/_PLUS_(\d)/) || [])[1] || 1));
+    p.set(`attacker_mega_level${n}`, String(Math.max(...lv)));   // the + move's level
   });
   return (kind === "player" ? "https://pokechespin.net/player?" : "https://pokechespin.net/?") + p.toString();
 }
