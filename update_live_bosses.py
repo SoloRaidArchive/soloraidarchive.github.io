@@ -332,13 +332,27 @@ API_RAW = {}   # the full API response of this run (fetch_current_bosses), for i
 # (normalized boss name, 'Nov 5, 2026') of every schedule window marked localTime: false - a fixed
 # real-world time rather than "10 AM local everywhere", which is how Pokebattler lists in-person,
 # location-bound events (GO Wild Area: Sendai / Mexico City, Nov 6-8 2026, shows as one Nov 5-9
-# global-time window). Published as events labelled "In-person", never as monthly rotation.
+# global-time window). Logged only: the flag no longer decides the category. December 2026's
+# monthly rotation (Mega Slowbro, Mega Gengar, the Therian forces...) came through marked
+# localTime: false while the actual event raids (Regidrago, Latios, the Swords of Justice...) did
+# not, which put the two rows on the landing page the wrong way round. Events are listed in
+# EVENT_WINDOWS below instead, in-person ones with the label "In-person".
 API_IN_PERSON = set()
 
 # Multi-day GLOBAL events that Pokebattler's schedule can't tell apart from a monthly rotation
 # (no field marks them). Keyed by (normalized boss name, start date as published) so the same boss's
 # regular rotation later is unaffected; the value is an optional label for the landing page.
 EVENT_WINDOWS = {
+    # GO Wild Area: Sendai / Mexico City, Nov 6-8 2026 - Pokebattler's one Nov 5-9 global-time window
+    ("zacian crown", "Nov 5, 2026"): "In-person",
+    # December 2026 event raids (the rest of December is the monthly rotation)
+    ("regidrago", "Dec 2, 2026"): None,
+    ("latios", "Dec 9, 2026"): None,
+    ("heatran", "Dec 9, 2026"): None,
+    ("cobalion", "Dec 9, 2026"): None,
+    ("terrakion", "Dec 9, 2026"): None,
+    ("virizion", "Dec 9, 2026"): None,
+    ("regieleki", "Dec 9, 2026"): None,
     # Into the Wild, Nov 9-13 2026 (leekduck.com/events/into-the-wild-2026): Crowned Zacian and
     # Zamazenta take over five-star raids for the event, with Raid Hours on Nov 9 and 10.
     ("zacian crown", "Nov 9, 2026"): None,
@@ -1329,13 +1343,13 @@ def main():
         seen_names.add(key)
         print(f"  API: added {name} from {date_only(start_date)} - no end date announced yet")
 
-    # Event windows that would otherwise read as monthly rotation (multi-day): in-person ones
-    # (localTime: false in Pokebattler's schedule) and the listed global ones (EVENT_WINDOWS).
+    # Event windows that would otherwise read as monthly rotation (multi-day): the ones listed in
+    # EVENT_WINDOWS. (Pokebattler's localTime: false is not used - see API_IN_PERSON.)
     for r in results:
         w = (normalize_name(r["name"]), date_only(r.get("startDate")))
-        if w in API_IN_PERSON:
-            r["category"], r["label"] = "event", "In-person"
-        elif w in EVENT_WINDOWS:
+        if w in API_IN_PERSON and w not in EVENT_WINDOWS:
+            print(f"  note: {r['name']} {w[1]} is marked localTime: false - kept as {r['category']}")
+        if w in EVENT_WINDOWS:
             r["category"] = "event"
             if EVENT_WINDOWS[w]:
                 r["label"] = EVENT_WINDOWS[w]
