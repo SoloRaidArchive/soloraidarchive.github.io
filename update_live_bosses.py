@@ -336,15 +336,15 @@ API_RAW = {}   # the full API response of this run (fetch_current_bosses), for i
 # monthly rotation (Mega Slowbro, Mega Gengar, the Therian forces...) came through marked
 # localTime: false while the actual event raids (Regidrago, Latios, the Swords of Justice...) did
 # not, which put the two rows on the landing page the wrong way round. Events are listed in
-# EVENT_WINDOWS below instead, in-person ones with the label "In-person".
+# EVENT_WINDOWS below instead, with no label.
 API_IN_PERSON = set()
 
 # Multi-day GLOBAL events that Pokebattler's schedule can't tell apart from a monthly rotation
 # (no field marks them). Keyed by (normalized boss name, start date as published) so the same boss's
 # regular rotation later is unaffected; the value is an optional label for the landing page.
 EVENT_WINDOWS = {
-    # GO Wild Area: Sendai / Mexico City, Nov 6-8 2026 - Pokebattler's one Nov 5-9 global-time window
-    ("zacian crown", "Nov 5, 2026"): "In-person",
+    # Crowned Zacian's Nov 5-9 2026 window (Pokebattler lists it apart from the Nov 9-13 one)
+    ("zacian crown", "Nov 5, 2026"): None,
     # December 2026 event raids (the rest of December is the monthly rotation)
     ("regidrago", "Dec 2, 2026"): None,
     ("latios", "Dec 9, 2026"): None,
@@ -1399,7 +1399,7 @@ def main():
         if start and not end:
             date_groups[-1]["openEnded"] = True   # start known (from the API), end not yet
         if key in labels:
-            date_groups[-1]["label"] = labels[key]   # e.g. "In-person", shown on the landing page
+            date_groups[-1]["label"] = labels[key]   # an EVENT_WINDOWS label, shown on the landing page (none are set)
 
     # Carry forward this month's rotations that the SOURCE has already forgotten.
     #
