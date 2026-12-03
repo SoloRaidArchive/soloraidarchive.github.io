@@ -1505,7 +1505,18 @@ function toDbSlug(name){
 }
 
 const ANI_OVERRIDES = {
-  "type: null": "typenull",   // the sprite CDN drops the colon and the space
+  "type: null": "typenull", "shadow type: null": "typenull",   // the sprite CDN drops the colon and the space
+  // names the sprite CDN spells without spaces / punctuation (checked against the CDN)
+  "archuladon": "archaludon", "brute bonnet": "brutebonnet", "chi-yu": "chiyu", "chien-pao": "chienpao",
+  "farfetch'd": "farfetchd", "flabébé": "flabebe", "flutter mane": "fluttermane",
+  "gouging fire": "gougingfire", "great tusk": "greattusk", "hakamo-o": "hakamoo", "jangmo-o": "jangmoo",
+  "kommo-o": "kommoo", "mime jr.": "mimejr", "mr. mime": "mrmime", "mr. rime": "mrrime",
+  "nidoran♀": "nidoranf", "nidoran♂": "nidoranm", "oinkologne male": "oinkologne",
+  "oricorio pa'u": "oricorio-pau", "oricorio pom-pom": "oricorio-pompom", "porygon-z": "porygonz",
+  "raging bolt": "ragingbolt", "roaring moon": "roaringmoon", "sandy shocks": "sandyshocks",
+  "scream tail": "screamtail", "sirfetch’d": "sirfetchd", "slither wing": "slitherwing", "ting-lu": "tinglu",
+  "ultra necrozma": "necrozma-ultra", "urshifu rapid strike": "urshifu-rapidstrike",
+  "urshifu single strike": "urshifu", "walking wake": "walkingwake", "wo-chien": "wochien",
   // Regional forms whose CDN filename does not follow the "<name>-<region>" rule the generic
   // regional branch produces. Each of these 404s without an entry here; the names were confirmed
   // against the sprite CDN rather than guessed.
