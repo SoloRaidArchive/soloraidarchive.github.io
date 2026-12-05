@@ -5,28 +5,40 @@
     {
       "strategyName": "Double Catch Tank",
       "weather": "Extreme",
-      "adventureEffect": "Blade Boost",
-      "difficulty": "5★",
-      "text": "<p>Mega Metagross is a popular and rare mega raid pokemon to appear in raid battles. The solo route for this involves double catch tanking, a strategy where a pokemon is swapped twice to absorb two medium charge moves from Mega Metagross. On the second swap the catch tank fires their charge move. The main damage dealer otherwise is a selection between Mega Delphox or Mega Chandelure both at Mega level 4.</p><p><br></p><p>To calculate double catch tanks for Mega Metagross check out the <a href=\"https://soloraidarchive.github.io/dps-calculator.html\" target=\"_blank\">DPS Calculator</a> in double catch tank mode. </p><p><br></p><p>Vs: Psychic </p><p>Shadow Groudon (Lv 50) Can absorb at between 45 to 42 energy depending on defense IV's. Beware that with low enough defense IV's certain fast moves can knock out Shadow Groudon before the 2nd swap is completed. It is recommended to make the first swap as fast as possible to avoid absorbing excessive chained fast moves. This can occur below 8 defense or with low enough health. </p><p><br></p><p>Vs Flash Cannon </p><p>Necrozma Dawn Wings can absorb 41 to 38 energy per flash cannon depending on defensive IV's. Unlike Shadow Groudon, there's more room for forgiveness for tanking fast moves albeit do exercise caution vs Shadow Claw. </p>",
+      "adventureEffect": "None",
+      "difficulty": "6★",
+      "text": "<p><span style=\"background-color: rgb(18, 32, 57); color: rgb(232, 241, 251);\">Mega Metagross is a popular and rare mega raid pokemon to appear in raid battles. The solo route for this involves double catch tanking, a strategy where a pokemon is swapped twice to absorb two medium charge moves from Mega Metagross. On the second swap the catch tank fires their charge move. The main damage dealer otherwise is a selection between Mega Delphox or Mega Chandelure both at Mega level 4. It is worth noting the margins of the raid are harder with Mega Chandelure due to less innate DPS however there is more rotation flexibility in its ability to tank 2 flash cannons. This run revolves around 1 rejoin only.</span></p><p><br></p><p><span style=\"background-color: rgb(18, 32, 57); color: rgb(232, 241, 251);\">To calculate double catch tanks for Mega Metagross check out the </span><a href=\"https://soloraidarchive.github.io/dps-calculator.html\" target=\"_blank\" style=\"background-color: rgb(18, 32, 57); color: rgb(94, 234, 212);\"><strong>DPS Calculator</strong></a><span style=\"background-color: rgb(18, 32, 57); color: rgb(232, 241, 251);\"> in double catch tank mode.</span></p><h4>DPS Priority: </h4><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Sponge on Mega Chandelure/Delphox</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Double Catch tank on NDW</li></ol><p><br></p><h4><span style=\"background-color: rgb(18, 32, 57); color: rgb(232, 241, 251);\">Double Catch Tank</span></h4><p><span style=\"background-color: rgb(18, 32, 57); color: rgb(232, 241, 251);\">Necrozma Dawn Wings can absorb 41 to 38 energy per flash cannon depending on defensive IV's. Ideally 13 defense Necrozmas should be prioritized if possible as they can absorb 2 flash cannons, deal 5 shadow claws and absorb 1 fury cutter to reach moongeist beam. Their 15 defense counter part needs 2 fury cutters which forces narrows the available switch time. Psycho Cut can be used however Shadow Claw may offer more consistency otherwise. If using Psycho Cut, overflowing and using extra fire spins can be okay. </span></p><p><br></p><h4><span style=\"color: rgb(232, 241, 251); background-color: rgb(18, 32, 57);\">Managing Aggression</span></h4><p>Due to a combination of Flash Cannon being a 1bar charge move and Metagross having enormously high defensive stats it can be difficult to fuel Metagross with energy frequently enough to spam flash cannons. This means your selection of when to absorb flash cannons on Mega Delphox or Chandelure can contribute to the overall boss aggression. Ideally aim to give Mega Metagross as much energy consistently as possible. It is recommended to always complete a double catch tank before starting a new one and to never overflow energy absorbed by Chandelure or Delphox. </p><p><br></p><h2><br></h2><p><br></p>",
       "vods": [
         {
-          "url": "https://www.youtube.com/watch?v=pGtpWTkVQxo",
-          "label": "Psychic Route (lots of lag)",
-          "creditName": "SpiritedBloom",
-          "creditUrl": "youtube.com/@spiritedbloom"
+          "url": "https://youtu.be/2nSc43_9b0w?si=lrBsvuX4urpyotS5",
+          "label": "Delphox Route #1",
+          "creditName": "Origami777",
+          "creditUrl": "https://www.youtube.com/@Origami777-r1e"
         },
         {
-          "url": "https://www.youtube.com/watch?v=TPgRNSQ07rQ",
-          "label": "Flash Cannon Route (lots of lag)",
-          "creditName": "SpiritedBloom",
+          "url": "https://fixupx.com/hwangokhone/status/2127487299323899991/en",
+          "label": "Delphox Route #2",
+          "creditName": "HwangOkHone",
+          "creditUrl": "https://x.com/hwangokhone"
+        },
+        {
+          "url": "https://youtu.be/tMpWQvpGUec?is=d8s6FT6bg6bIrPMd",
+          "label": "Delphox Route #3",
+          "creditName": "33SirBrad",
+          "creditUrl": "https://www.youtube.com/@33SirBrad"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=NUD_5GkcJJk",
+          "label": "Chandelure Route #1",
+          "creditName": "Spiritedbloom",
           "creditUrl": "youtube.com/@spiritedbloom"
         }
       ],
       "submittedBy": "Spiritedbloom",
       "battleParties": [
         {
-          "label": "Meta Full Sized [Flash Cannon]",
-          "secondaryLabel": "",
+          "label": "Full Sized NWB/NAE",
+          "secondaryLabel": "Chandelure Route is harder",
           "mons": [
             {
               "name": "Mega Delphox",
@@ -48,17 +60,6 @@
               "roles": [
                 "Main DPS"
               ],
-              "optional": true
-            },
-            {
-              "name": "Necrozma Dawn Wings",
-              "level": "50",
-              "fm": "Shadow Claw",
-              "cm": "Moongeist Beam",
-              "cm2": "",
-              "roles": [
-                "Catch Tank"
-              ],
               "optional": false
             },
             {
@@ -103,96 +104,31 @@
               "roles": [
                 "Catch Tank"
               ],
-              "optional": true
-            }
-          ]
-        },
-        {
-          "label": "Meta Full Sized [Psychic]",
-          "secondaryLabel": "",
-          "mons": [
-            {
-              "name": "Mega Delphox",
-              "level": "52-53",
-              "fm": "Fire Spin",
-              "cm": "Mystical Fire++++",
-              "cm2": "Blast Burn",
-              "roles": [
-                "Main DPS"
-              ],
               "optional": false
             },
             {
-              "name": "Mega Chandelure",
-              "level": "52-53",
-              "fm": "Fire Spin",
-              "cm": "Ominous Wind++++",
-              "cm2": "Shadow Ball",
-              "roles": [
-                "Main DPS"
-              ],
-              "optional": true
-            },
-            {
-              "name": "Shadow Groudon",
+              "name": "Necrozma Dawn Wings",
               "level": "50",
-              "fm": "Mud Shot",
-              "cm": "Precipice Blasdes",
+              "fm": "Shadow Claw",
+              "cm": "Moongeist Beam",
               "cm2": "",
               "roles": [
                 "Catch Tank"
               ],
               "optional": false
-            },
-            {
-              "name": "Shadow Groudon",
-              "level": "50",
-              "fm": "Mud Shot",
-              "cm": "Precipice Blasdes",
-              "cm2": "",
-              "roles": [
-                "Catch Tank"
-              ],
-              "optional": false
-            },
-            {
-              "name": "Shadow Groudon",
-              "level": "50",
-              "fm": "Mud Shot",
-              "cm": "Precipice Blasdes",
-              "cm2": "",
-              "roles": [
-                "Catch Tank"
-              ],
-              "optional": false
-            },
-            {
-              "name": "Shadow Groudon",
-              "level": "50",
-              "fm": "Mud Shot",
-              "cm": "Precipice Blasdes",
-              "cm2": "",
-              "roles": [
-                "Catch Tank"
-              ],
-              "optional": false
-            },
-            {
-              "name": "Shadow Groudon",
-              "level": "50",
-              "fm": "Mud Shot",
-              "cm": "Precipice Blasdes",
-              "cm2": "",
-              "roles": [
-                "Catch Tank"
-              ],
-              "optional": true
             }
           ]
         }
       ],
       "bossMoves": {
         "fast": [
+          "Fury Cutter"
+        ],
+        "charge": [
+          "Flash Cannon"
+        ]
+      },
+      "submittedAt": "2026-12-05T19:01:10.384Z"
           "Bullet Punch",
           "Zen Headbutt",
           "Fury Cutter",
