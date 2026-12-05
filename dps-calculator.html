@@ -1598,6 +1598,8 @@ if ("serviceWorker" in navigator) {
     .team-stat-table > tbody{ display:table; width:100%; border-collapse:collapse; }
     .team-stat-table > tbody tr:first-child th{ border-top:none; }
     .team-stat-table > tbody[data-grp=main]{ order:1; } .team-stat-table > tbody[data-grp=rejoins]{ order:2; } .team-stat-table > tbody[data-grp=rotation]{ order:3; }
+    /* Attackers | Energy Overflow | Boss Rotation */
+    .team-stat-table > tbody[data-grp=energy]{ order:2; }
     /* the right-hand column's hover notes open leftwards, so they stay inside the window */
     .team-stat-table > tbody[data-grp=rotation] .team-tip-html .tip-pop, .team-stat-table > tbody[data-grp=rotation] .team-tip::after{ left:auto; right:-6px; }
   }
@@ -1618,6 +1620,20 @@ if ("serviceWorker" in navigator) {
   .dps-stat-table tr.team-row-att-dps .team-g3{ font-weight:800; }
   /* Roster tables (Attackers, Boss Rotation): each Pokemon's icon once, its figures in labelled columns */
   .team-stat-table tr.team-ro-row > td{ padding-top:8px; padding-bottom:8px; }
+  /* Energy Overflow: a row per main / support DPS, opening into the moves that overflowed */
+  .team-stat-table tr[hidden]{ display:none !important; }
+  .team-en-tgl{ all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:6px; font-weight:600; color:var(--text); }
+  .team-en-tgl::before{ content:""; width:0; height:0; border-left:5px solid currentColor; border-top:4px solid transparent; border-bottom:4px solid transparent; opacity:.55; transition:transform .15s; }
+  .team-en-tgl[aria-expanded="true"]::before{ transform:rotate(90deg); }
+  .team-en-tgl:focus-visible, .team-en-zbtn:focus-visible{ outline:2px solid var(--accent, #3d9dff); outline-offset:2px; border-radius:4px; }
+  .team-en-tgl .team-ico{ width:24px; height:24px; }
+  .team-en-tgl .team-final-name{ display:inline !important; margin-left:0; }   /* (named on phones too: the row has room) */
+  .team-stat-table tr.team-en-row > td{ vertical-align:middle; }
+  .team-stat-table tr.team-en-sub > td:first-child{ padding-left:30px; color:var(--text-dim); font-weight:600; }
+  .team-stat-table tr.team-en-sub .team-en-arrow{ opacity:.6; }
+  .team-stat-table tr.team-en-foot > td{ text-align:right !important; padding-top:6px; }
+  .team-en-zbtn{ all:unset; cursor:pointer; font:700 11.5px 'Manrope',sans-serif; color:var(--accent, #3d9dff); }
+  .team-en-zbtn:hover{ text-decoration:underline; }
   .team-stat-table table.team-ro{ display:table; width:100%; table-layout:fixed; border-collapse:collapse; font-weight:700; color:var(--text); }
   .team-stat-table table.team-ro thead{ display:table-header-group; } .team-stat-table table.team-ro tbody{ display:table-row-group; }
   .team-stat-table table.team-ro tr{ display:table-row; border:0; }
@@ -4146,7 +4162,7 @@ function teamRunFrom(P, S, R){
 }
 
 function newTeamRecorder(){
-  return { dmg: [], events: [], segs: [{ t: 0, who: 0, att: 0 }], bossMoves: [], decisions: [], hp: [], swaps: [], dodges: [], mainEnergy: [], ticks: [], state: [], attSpans: [] };
+  return { dmg: [], events: [], segs: [{ t: 0, who: 0, att: 0 }], bossMoves: [], decisions: [], hp: [], swaps: [], dodges: [], mainEnergy: [], ticks: [], state: [], attSpans: [], fmBank: [] };
 }
 
 // Hot swap: the attackers - the main DPS, then any support DPS - take turns in slot 0, one
@@ -4734,7 +4750,8 @@ function teamStep(S, R, P, snap){
   // 2. a finished fast move's energy is credited
   S.gains = S.gains.filter(g => {
     if(g.tick !== t) return true;
-    teamBank(S.mons[g.who], g.e);
+    const over = teamBank(S.mons[g.who], g.e);
+    R.fmBank.push({ t, who: g.who, att: g.who === 0 ? S.att : undefined, e: g.e, over });   // (Energy Overflow, in the results)
     return false;
   });
   // 3. a swap finishes
@@ -5891,6 +5908,25 @@ function stackAllInTags(){
   if(wrap) new MutationObserver(() => { if(wrap.querySelector(".tl-allin")) requestAnimationFrame(stackAllInTags); }).observe(wrap, { childList: true, subtree: false });
   window.addEventListener("resize", () => requestAnimationFrame(stackAllInTags));
 })();
+// Energy Overflow: a Pokemon's moves show while its row is open - only the ones that overflowed,
+// unless "Show moves at 0%" is on.
+function teamEnSync(tb){
+  const showZero = tb.dataset.enZero === "1";
+  tb.querySelectorAll("tr.team-en-sub").forEach(r => {
+    const t = tb.querySelector(`.team-en-tgl[data-en="${r.dataset.en}"]`), open = !!t && t.getAttribute("aria-expanded") === "true";
+    r.hidden = !open || (r.classList.contains("team-en-zero") && !showZero);
+  });
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest(".team-en-tgl, .team-en-zbtn"); if(!t) return;
+  const tb = t.closest("tbody");
+  if(t.classList.contains("team-en-tgl")) t.setAttribute("aria-expanded", String(t.getAttribute("aria-expanded") !== "true"));
+  else {
+    const on = tb.dataset.enZero !== "1"; tb.dataset.enZero = on ? "1" : "";
+    t.setAttribute("aria-pressed", String(on)); t.textContent = on ? "Hide moves at 0%" : "Show moves at 0%";
+  }
+  teamEnSync(tb);
+});
 function teamGroupHead(key, title){
   const folded = teamFolded().has(key);
   return `<tbody class="team-grp${folded ? " is-folded" : ""}" data-grp="${key}">
@@ -6283,6 +6319,29 @@ function renderTeamSim(P, S, R){
   // of damage never made it into the result.
   let leftover = 0;
   for(let k = E; k >= 0; k--){ if(R.mainEnergy[k] !== undefined){ leftover = R.mainEnergy[k]; break; } }
+  // Energy Overflow: for each main / support DPS, the energy that went past the 100 cap and was lost, as
+  // a share of the energy it got up to the end point. A click opens where it came from - its own fast
+  // move and the boss's fast and charge moves - only the ones that overflowed; "Show moves at 0%" adds
+  // the rest. (Catch tanks are left out.)
+  const energyRows = (() => {
+    const hits = R.bossMoves.filter(b => b.t <= E && b.who === 0), fms = (R.fmBank || []).filter(g => g.t <= E && g.who === 0);
+    const sum = (list, gain, over) => list.reduce((a, x) => { a.g += gain(x); a.o += over(x); return a; }, { g: 0, o: 0 });
+    const tank = list => sum(list, b => energyFromDamage(b.dmg), b => b.over || 0);
+    const pc = ({ g, o }) => g > 0 ? `${(o / g * 100).toFixed(1)}%` : "&mdash;";
+    const arrow = `<span class="team-en-arrow" aria-hidden="true">\u21B3\u00a0</span>`;
+    let zeros = 0;
+    const html = (multi ? ATT : [P.main]).map((A, k) => {
+      const mine = x => !multi || (x.att || 0) === k;
+      const fm = sum(fms.filter(mine), g => g.e, g => g.over), bfm = tank(hits.filter(b => mine(b) && !b.cm)), bcm = tank(hits.filter(b => mine(b) && b.cm));
+      const tot = { g: fm.g + bfm.g + bcm.g, o: fm.o + bfm.o + bcm.o };
+      const subs = [[A.fm.n, fm], [`${P.bossFM.n} <span class="team-dim">(boss)</span>`, bfm], [`${P.bossCM.n} <span class="team-dim">(boss)</span>`, bcm]];
+      zeros += subs.filter(([, v]) => !v.o).length;
+      return `<tr class="team-en-row"><td><button type="button" class="team-en-tgl" aria-expanded="false" data-en="${k}" title="Energy past the 100 cap is lost: the share of ${A.name}'s energy that overflowed">`
+          + `${multi ? attIco(k) : teamIcon(P, 0)} <span class="team-final-name">${A.name}${A.copy ? ` #${A.copy}` : ""}</span></button></td><td>${pc(tot)}</td></tr>`
+        + subs.map(([n, v]) => `<tr class="team-en-sub${v.o ? "" : " team-en-zero"}" data-en="${k}" hidden><td>${arrow}${n}</td><td>${pc(v)}</td></tr>`).join("");
+    }).join("");
+    return html + (zeros ? `<tr class="team-en-foot"><td colspan="2"><button type="button" class="team-en-zbtn" aria-pressed="false">Show moves at 0%</button></td></tr>` : "");
+  })();
   // A catch tank that cannot survive the charge move it is there to catch never fires its own.
   const warn = P.tanks.filter(tp => tp.bossCmDmg >= tp.hp).map(tp =>
     `<div class="team-warn">${tp.name} can't survive ${P.bossCM.n}: ${tp.bossCmDmg} damage against ${tp.hp} HP. Each one faints on the catch without firing ${tp.cm.n}.</div>`).join("");
@@ -6291,7 +6350,7 @@ function renderTeamSim(P, S, R){
       <div class="dps-result-main">
         <div class="dps-result-value">${dps.toFixed(1)}</div>
         ${pace ? `<div class="team-pace-head ${pace.ahead ? "ok" : "short"}" title="${pace.title}">${pace.text}</div>` : ""}
-        <div class="team-meta-head">${secs.toFixed(1)}s duration &middot; ${rj.rejoins === null ? "&mdash;" : rj.rejoins === 0 ? "no rejoins needed" : `${rj.rejoins} expected rejoin${rj.rejoins === 1 ? "" : "s"}`}</div>
+        <div class="team-meta-head">${secs.toFixed(1)}s duration &middot; ${rj.rejoins === null ? "&mdash;" : rj.rejoins === 0 ? "no rejoins needed" : `${rj.rejoins} expected rejoin${rj.rejoins === 1 ? "" : "s"}`} &middot; ${rejoinSecsText(P.rejoinSecs)} rejoin time</div>
         ${activeConditionsHtml()}
       </div>
       ${allInMarks ? `<div class="tl-allin">${allInMarks}</div>` : ""}
@@ -6301,12 +6360,6 @@ function renderTeamSim(P, S, R){
       <div class="tl-chips">${attChips.join("")}${tankChips.join("")}</div>
       <div class="team-tl-legend"><span><i class="tl-cm-key"></i>Charge move</span><span><em style="background:#8890a6"></em>${teamSym("swap", "Swap")}Swap</span>${P.mainDodges ? `<span><em style="background:repeating-linear-gradient(-45deg,#1b5fae 0 2px,#3d9dff 2px 4px)"></em>Dodge</span>` : ""}<span><em style="background:#ff6b8a"></em>${P.bossCM.n}</span></div>
       <table class="dps-stat-table team-stat-table">
-        ${teamGroupHead("rejoins", "DPS &amp; Rejoins")}
-          <tr class="team-row-cycle"><td>This Cycle DPS${teamTip(teamCycleTip())}</td><td>${dps.toFixed(1)}</td></tr>
-          <tr class="team-row-min"><td><button type="button" class="team-min-btn" aria-haspopup="dialog" data-hp="${rj.hp}" data-rejoins="${rj.rejoins === null ? "" : rj.rejoins}" data-rejoin-secs="${P.rejoinSecs}">${rj.rejoins === null ? "Minimum DPS" : `Minimum DPS for ${rj.rejoins} rejoin${rj.rejoins === 1 ? "" : "s"}`}</button></td><td>${rj.dps === null ? "&mdash;" : rj.dps.toFixed(2)}</td></tr>
-          <tr><td>Cumulative DPS${teamTip(teamCumulativeTip(P.rejoinSecs))}</td><td>${rj.rejoins === null ? "&mdash;" : (dps * Math.max(0, RAID_SECS - P.rejoinSecs * rj.rejoins) / RAID_SECS).toFixed(1)}</td></tr>
-          <tr><td>Rejoin time</td><td>${rejoinSecsText(P.rejoinSecs)}</td></tr>
-        </tbody>
         ${teamGroupHead("rotation", "Boss Rotation")}
           <tr class="team-ro-row"><td colspan="2">${bossRoster}</td></tr>
           <tr><td>Overall Cadence${teamTip(bossCadenceTip)}</td><td>${bossCadence}</td></tr>
@@ -6315,8 +6368,9 @@ function renderTeamSim(P, S, R){
         </tbody>
         ${teamGroupHead("main", "Attackers")}
           <tr class="team-ro-row"><td colspan="2">${attRoster}</td></tr>
-          ${multi ? `<tr class="team-wide"><td>Hot swaps</td><td>${R.attSpans.filter(x => x.to <= E).length ? R.attSpans.filter(x => x.to <= E).map(x => `<span class="team-sub-item">${attIco(x.att)} &rarr; ${attIco(x.toAtt ?? x.att + 1)} at ${(x.to / 2).toFixed(1)}s${x.hp <= 0 ? " (fainted)" : ` &middot; ${x.hp} HP left`}</span>`).join("<br>") : "none"}</td></tr>` : ""}
-          <tr><td>HP left${multi ? ` <span class="dps-stat-sub">${ATT[lastAtt].name}</span>` : ""}</td><td class="${mainHp <= 0 ? "dps-hp-dead" : pct < 25 ? "dps-hp-low" : ""}">${Math.max(0, mainHp)} / ${ATT[lastAtt].hp}</td></tr>
+        </tbody>
+        ${teamGroupHead("energy", "Energy Overflow")}
+          ${energyRows}
         </tbody>
       </table>
       <div class="team-csv-row">
@@ -10514,6 +10568,7 @@ function shareCardData(){
   let grp = null; const push = r => rows.push(Object.assign(r, { grp }));   // (its section: rejoins / rotation / main)
   card.querySelectorAll(".dps-stat-table tr").forEach(tr => {
     if(tr.closest("tbody.is-folded")) return;   // a folded section is left out, as on screen
+    if(tr.hidden || tr.classList.contains("team-en-foot")) return;   // (Energy Overflow: closed rows, and its 0% switch)
     grp = (tr.closest("tbody[data-grp]") || { dataset: {} }).dataset.grp || null;
     // Beta: the Attackers and Boss Rotation tables sit inside a row of their own. Their rows are read
     // with the table (below), not as rows of the card - their header cells had read as empty groups.
@@ -10579,6 +10634,7 @@ function shareCardData(){
     label: txt(card.querySelector(".dps-result-label")),
     dps: txt(card.querySelector(".dps-result-value")),
     pace: (() => { const el = card.querySelector(".team-pace-head"); return el ? { text: txt(el), ok: el.classList.contains("ok") } : null; })(),
+    meta: (() => { const el = card.querySelector(".team-meta-head"); return el ? txt(el) : ""; })(),   // (duration, rejoins, rejoin time)
     mons, rows, conds, team, teamTimeline,
   };
 }
@@ -10677,12 +10733,12 @@ async function buildResultShareImage(){
   const mx = document.createElement("canvas").getContext("2d");
   const lineH = 17, valW = (r, w) => w - (mx.font = "600 13px Inter, sans-serif", mx.measureText(r.k).width) - 28;
   // Beta party: Boss Rotation (left) and DPS & Rejoins (right) side by side, Attackers full width under them
-  const split = !!d.team && d.rows.some(r => r.grp === "rotation") && d.rows.some(r => r.grp === "rejoins");
+  const split = !!d.team && d.rows.some(r => r.grp === "rotation") && d.rows.some(r => r.grp === "energy");
   const fullX = split ? PAD + 20 : PAD + 60, fullW = split ? W - PAD * 2 - 40 : W - PAD * 2 - 120, gapW = 28, halfW = (fullW - gapW) / 2;
   const sections = split
     ? [ { rows: d.rows.filter(r => r.grp === "rotation"), x: fullX, w: halfW },
-        { rows: d.rows.filter(r => r.grp === "rejoins"), x: fullX + halfW + gapW, w: halfW },
-        { rows: d.rows.filter(r => r.grp !== "rotation" && r.grp !== "rejoins"), x: fullX, w: fullW } ]
+        { rows: d.rows.filter(r => r.grp === "energy"), x: fullX + halfW + gapW, w: halfW },
+        { rows: d.rows.filter(r => r.grp !== "rotation" && r.grp !== "energy"), x: fullX, w: fullW } ]
     : [ { rows: d.rows, x: fullX, w: fullW } ];
   sections.forEach(sec => sec.rows.forEach(r => {
     if(r.group || r.graph || r.table) return;
@@ -10703,7 +10759,7 @@ async function buildResultShareImage(){
   const sideGap = 14;
   const bodyH = split ? Math.max(hOf(sections[0].rows), hOf(sections[1].rows)) + sideGap + hOf(sections[2].rows) : hOf(d.rows);
   const tlH = d.teamTimeline ? 62 : 0;   // Beta: the timeline bar under the headline
-  const paceH = d.pace ? 22 : 0;          // Beta: solo pace under the big number
+  const paceH = (d.pace ? 22 : 0) + (d.meta ? 20 : 0);          // Beta: solo pace under the big number
   const ctRowH = 50, ctHeadH = 34;
   const H = d.ctTable ? PAD + headH + 18 + ctHeadH + d.ctTable.rows.length * ctRowH + PAD + 34
                       : PAD + headH + 74 + paceH + tlH + bodyH + PAD + 34;
@@ -10831,6 +10887,10 @@ async function buildResultShareImage(){
     x.fillStyle = d.pace.ok ? (dark ? "#5fd08f" : "#2e9e62") : (dark ? "#ff7a8f" : "#d6455d");
     x.font = "800 14px Manrope, sans-serif";
     x.fillText(d.pace.text, W / 2, y + 76);
+  }
+  if(d.meta){
+    x.fillStyle = C.dim; x.font = "700 12.5px Manrope, sans-serif";
+    x.fillText(d.meta, W / 2, y + 76 + (d.pace ? 21 : 0));
   }
   x.textAlign = "left";
   y += 74 + paceH;
