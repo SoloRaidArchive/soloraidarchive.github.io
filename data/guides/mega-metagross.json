@@ -204,6 +204,134 @@
         ]
       },
       "submittedAt": "2026-12-05T18:47:59.343Z"
+    },
+    {
+      "strategyName": "Double Catch Tank",
+      "weather": "Extreme",
+      "adventureEffect": "None",
+      "difficulty": "6★",
+      "text": "<h3>Mechanics: </h3><p><a href=\"https://soloraidarchive.github.io/solo-raid-mechanics.html#strategy-double-catch-tank\" target=\"_blank\">Double Catch Tank</a></p><p><a href=\"https://soloraidarchive.github.io/solo-raid-mechanics.html#strategy-tick-perfect-cast\" target=\"_blank\">Tick Perfect Cast</a></p><p><br></p><p>Mega Metagross is a popular and rare mega raid pokemon to appear in raid battles. The solo route for this involves double catch tanking, a strategy where a pokemon is swapped twice to absorb two medium charge moves from Mega Metagross. On the second swap the catch tank fires their charge move. The main damage dealer otherwise is a selection between Mega Delphox or Mega Chandelure both at Mega level 4. It is worth noting the margins of the raid are harder with Mega Chandelure due to less innate DPS however there is more rotation flexibility in its ability to tank 2 flash cannons. This run revolves around 1 rejoin only.</p><p><br></p><p>To calculate double catch tanks for Mega Metagross check out the in <a href=\"https://soloraidarchive.github.io/dps-calculator.html\" target=\"_blank\">double catch tank mode.</a></p><h3>Double Catch Tank</h3><p>Necrozma Dawn Wings can absorb 41 to 38 energy per flash cannon depending on defensive IV's. Ideally 13 defense Necrozmas should be prioritized if possible as they can absorb 2 flash cannons, deal 5 shadow claws and absorb 1 fury cutter to reach moongeist beam. Their 15 defense counter part needs 2 fury cutters which forces narrows the available switch time. Psycho Cut can be used however Shadow Claw may offer more consistency otherwise. If using Psycho Cut, overflowing and using extra fire spins can be okay. </p><p><br></p><h3>Managing Aggression </h3><p>Due to a combination of Flash Cannon being a 1bar charge move and Metagross having enormously high defensive stats it can be difficult to fuel Metagross with energy frequently enough to spam flash cannons. This means your selection of when to absorb flash cannons on Mega Delphox or Chandelure can contribute to the overall boss aggression. Ideally aim to give Mega Metagross as much energy consistently as possible. It is recommended to always complete a double catch tank before starting a new one and to never overflow energy absorbed by Chandelure or Delphox</p><p><br></p>",
+      "vods": [
+        {
+          "url": "https://fixupx.com/hwangokhone/status/2127487299323899991/en",
+          "label": "Mega Delphox #1",
+          "creditName": "HwangOkHone",
+          "creditUrl": "https://x.com/HwangOkHone"
+        },
+        {
+          "url": "https://youtu.be/2nSc43_9b0w?si=lrBsvuX4urpyotS5",
+          "label": "Mega Delphox Route #2",
+          "creditName": "Origami777",
+          "creditUrl": "https://www.youtube.com/@Origami777-r1e"
+        },
+        {
+          "url": "https://youtu.be/tMpWQvpGUec?is=d8s6FT6bg6bIrPMd",
+          "label": "Mega Delphox Route #3",
+          "creditName": "33SirBrad",
+          "creditUrl": "https://www.youtube.com/@33SirBrad"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=NUD_5GkcJJk",
+          "label": "Mega Chandelure #1",
+          "creditName": "Spiritedbloom",
+          "creditUrl": "youtube.com/@spiritedbloom"
+        }
+      ],
+      "submittedBy": "Spiritedbloom",
+      "battleParties": [
+        {
+          "label": "Full Sized Meta",
+          "secondaryLabel": "",
+          "mons": [
+            {
+              "name": "Mega Delphox",
+              "level": "52-53",
+              "fm": "Fire Spin",
+              "cm": "Mystical Fire++++",
+              "cm2": "Blast Burn",
+              "roles": [
+                "Main DPS"
+              ],
+              "optional": false
+            },
+            {
+              "name": "Mega Chandelure",
+              "level": "52-53",
+              "fm": "Fire Spin",
+              "cm": "Ominous Wind++++",
+              "cm2": "Shadow Ball",
+              "roles": [
+                "Main DPS"
+              ],
+              "optional": true
+            },
+            {
+              "name": "Necrozma Dawn Wings",
+              "level": "50",
+              "fm": "Shadow Claw",
+              "cm": "Moongeist Beam",
+              "cm2": "",
+              "roles": [
+                "Catch Tank"
+              ],
+              "optional": false
+            },
+            {
+              "name": "Necrozma Dawn Wings",
+              "level": "50",
+              "fm": "Shadow Claw",
+              "cm": "Moongeist Beam",
+              "cm2": "",
+              "roles": [
+                "Catch Tank"
+              ],
+              "optional": false
+            },
+            {
+              "name": "Necrozma Dawn Wings",
+              "level": "50",
+              "fm": "Shadow Claw",
+              "cm": "Moongeist Beam",
+              "cm2": "",
+              "roles": [
+                "Catch Tank"
+              ],
+              "optional": false
+            },
+            {
+              "name": "Necrozma Dawn Wings",
+              "level": "50",
+              "fm": "Shadow Claw",
+              "cm": "Moongeist Beam",
+              "cm2": "",
+              "roles": [
+                "Catch Tank"
+              ],
+              "optional": false
+            },
+            {
+              "name": "Necrozma Dawn Wings",
+              "level": "50",
+              "fm": "Shadow Claw",
+              "cm": "Moongeist Beam",
+              "cm2": "",
+              "roles": [
+                "Catch Tank"
+              ],
+              "optional": false
+            }
+          ]
+        }
+      ],
+      "bossMoves": {
+        "fast": [
+          "Fury Cutter"
+        ],
+        "charge": [
+          "Flash Cannon"
+        ]
+      },
+      "submittedAt": "2026-12-05T19:17:00.582Z"
     }
   ]
 }
