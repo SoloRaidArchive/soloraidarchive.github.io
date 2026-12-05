@@ -4768,15 +4768,32 @@ function teamStep(S, R, P, snap){
     S.mons[0] = { tank: false, hp: back ? back.hp : P.main.hp, energy: back ? back.energy : 0, busyUntil: t, cmCasts: 0 };
     if(back) delete S.bench[target];
     S.justLanded = false;
+    // Max dodges counts over the whole run for each attacker: kept while it is out, picked up on its
+    // return. (Loaded before anything below decides for the attacker coming in.)
+    S.dodgesBy = Object.assign({}, S.dodgesBy, { [prevAtt]: S.mainDodges });
+    S.mainDodges = S.dodgesBy[target] || 0;
     if(S.redecide){
       const rd = S.redecide; S.redecide = null;
       const i = R.decisions.findIndex(d => d.cast === rd.cast && d.outcome === "pending");
       if(i >= 0) R.decisions.splice(i, 1);
       if(rd.land > t && !S.hotSwap){ onBossCM(rd.land, rd.cast); if(S.ended) return; }
+    } else if(B.inFlight && B.inFlight.cm && B.inFlight.land > t && !S.hotSwap && !S.pendingDodge && !S.dodging){
+      // A boss charge move already in the air was decided for the attacker that just left ("the next
+      // one takes it"). The one coming in can dodge it if it is set to, has dodges left and is in with
+      // the time: when it can still go on to fire its own charge move after the dodged hit (as the
+      // main DPS's dodge), or when the hit would knock it out and the dodged one won't.
+      const land = B.inFlight.land, A = P.main, hp = S.mons[0].hp;
+      const dodgesLeft = P.mainDodges && (P.dodgeLimit === 0 || S.mainDodges < P.dodgeLimit);
+      if(dodgesLeft && t + TEAM_DODGE_TICKS <= land && hp > A.bossCmDmgDodged
+         && (teamMainCanKeepGoing(S, P, t, land, true) || hp <= A.bossCmDmg)){
+        S.pendingDodge = { cast: B.inFlight.cast, land, latest: land - TEAM_DODGE_TICKS };
+        S.mainDodges++; S.awaitMainCM = true;
+        const dec = R.decisions.find(d => d.cast === B.inFlight.cast);
+        if(dec){ dec.outcome = "main-dodge"; dec.att = target; }
+        if(!S.probe) R.events.push({ t, kind: "boss", text: `${P.bossCM.n} → ${A.name} came in with time to dodge it (${S.mainDodges}${P.dodgeLimit ? ` of ${P.dodgeLimit}` : ""})`,
+          ev: { type: "bossCM", to: 0, how: "dodge", n: S.mainDodges, of: P.dodgeLimit } });
+      }
     }
-    // Max dodges counts over the whole run for each attacker: kept while it is out, picked up on its return
-    S.dodgesBy = Object.assign({}, S.dodgesBy, { [prevAtt]: S.mainDodges });
-    S.mainDodges = S.dodgesBy[target] || 0;
     S.active = 0;
     R.segs.push({ t, who: 0, att: S.att });
   } else if(S.swap && S.swap.until === t){
@@ -6336,9 +6353,10 @@ function renderTeamSim(P, S, R){
       const tot = { g: fm.g + bfm.g + bcm.g, o: fm.o + bfm.o + bcm.o };
       const subs = [[A.fm.n, fm], [`${P.bossFM.n} <span class="team-dim">(boss)</span>`, bfm], [`${P.bossCM.n} <span class="team-dim">(boss)</span>`, bcm]];
       zeros += subs.filter(([, v]) => !v.o).length;
-      return `<tr class="team-en-row"><td><button type="button" class="team-en-tgl" aria-expanded="false" data-en="${k}" title="Energy past the 100 cap is lost: the share of ${A.name}'s energy that overflowed">`
+      const open = k === 0;   // the main DPS's row starts open; supports' stay closed until clicked
+      return `<tr class="team-en-row"><td><button type="button" class="team-en-tgl" aria-expanded="${open}" data-en="${k}" title="Energy past the 100 cap is lost: the share of ${A.name}'s energy that overflowed">`
           + `${multi ? attIco(k) : teamIcon(P, 0)} <span class="team-final-name">${A.name}${A.copy ? ` #${A.copy}` : ""}</span></button></td><td>${pc(tot)}</td></tr>`
-        + subs.map(([n, v]) => `<tr class="team-en-sub${v.o ? "" : " team-en-zero"}" data-en="${k}" hidden><td>${arrow}${n}</td><td>${pc(v)}</td></tr>`).join("");
+        + subs.map(([n, v]) => `<tr class="team-en-sub${v.o ? "" : " team-en-zero"}" data-en="${k}"${open && v.o ? "" : " hidden"}><td>${arrow}${n}</td><td>${pc(v)}</td></tr>`).join("");
     }).join("");
     return html + (zeros ? `<tr class="team-en-foot"><td colspan="2"><button type="button" class="team-en-zbtn" aria-pressed="false">Show moves at 0%</button></td></tr>` : "");
   })();
