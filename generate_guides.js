@@ -297,20 +297,42 @@ function buildRaidDb(repoRoot){
 
 // ============ Page assembly ============
 
-function buildGuidePage(template, boss, raidDb){
+function buildGuidePage(template, boss, raidDb, existingHtml){
   const bossSlug = boss.slug;
   let pageHtml = template
     .replace(/%%BOSS_NAME_JS%%/g, escapeJsStringForTemplate(boss.name))
     .replace(/%%BOSS_NAME%%/g, escapeHtmlForTemplate(boss.name))
     .replace(/%%BOSS_SLUG%%/g, bossSlug);
 
-  const bossNameEscaped = escapeHtmlForTemplate(boss.name);
-  const auto = autoBossInfoInnerHtml(bossNameEscaped, boss.name, raidDb);
+  // A page's own Boss Info is kept when it is filled in (not the placeholder), with its move
+  // script - it can hold hand edits the CSVs don't have (Mega Raichu X's Volt Tackle+, Mega
+  // Starmie's 16 Hidden Powers). Only a page without one is auto-filled from the CSVs. This is
+  // what the submission worker does (regenerateGuidePageHtml), so the two give the same page.
+  const INFO_OPEN = '<div class="info-box">', ROUTES = '<h2 class="section-title">Routes</h2>';
+  let keptInfo = null, keptMoves = null;
+  if(existingHtml){
+    const a = existingHtml.indexOf(INFO_OPEN), b = existingHtml.indexOf(ROUTES);
+    if(a !== -1 && b > a){
+      const section = existingHtml.slice(a, b);
+      if(!section.includes("boss-info-placeholder")) keptInfo = section;
+    }
+    const m = existingHtml.match(/const MOVE_TYPES = \{[\s\S]*?document\.getElementById\('charge-move-row'\)\.innerHTML = .*?;/);
+    if(keptInfo && m) keptMoves = m[0];
+  }
 
-  const infoStart = pageHtml.indexOf('<div class="info-box">');
-  const infoEnd = pageHtml.indexOf('<h2 class="section-title">Routes</h2>');
-  if(auto && infoStart !== -1 && infoEnd !== -1){
-    pageHtml = pageHtml.slice(0, infoStart) + auto.html + "\n    " + pageHtml.slice(infoEnd);
+  const bossNameEscaped = escapeHtmlForTemplate(boss.name);
+  const auto = keptInfo ? null : autoBossInfoInnerHtml(bossNameEscaped, boss.name, raidDb);
+
+  const infoStart = pageHtml.indexOf(INFO_OPEN);
+  const infoEnd = pageHtml.indexOf(ROUTES);
+  if(infoStart !== -1 && infoEnd !== -1){
+    // (the auto-filled section goes inside its info-box, like the worker's - it was dropped)
+    if(keptInfo) pageHtml = pageHtml.slice(0, infoStart) + keptInfo + pageHtml.slice(infoEnd);
+    else if(auto) pageHtml = pageHtml.slice(0, infoStart) + `${INFO_OPEN}\n    ${auto.html}\n  </div>\n\n  ` + pageHtml.slice(infoEnd);
+  }
+  if(keptMoves){
+    const placeholderComment = "// Boss Info movepool not populated - no fast/charge-move-row elements exist for a boss without documented stats yet (see the placeholder note above)";
+    if(pageHtml.includes(placeholderComment)) pageHtml = pageHtml.replace(placeholderComment, () => keptMoves);
   }
 
   if(auto && auto.moveScript){
@@ -366,9 +388,9 @@ function main(){
 
   let written = 0, unchanged = 0;
   for(const boss of bosses){
-    const html = buildGuidePage(template, boss, raidDb);
     const outPath = path.join(repoRoot, "data", "guides", `${boss.slug}.html`);
     const existing = fs.existsSync(outPath) ? fs.readFileSync(outPath, "utf8") : null;
+    const html = buildGuidePage(template, boss, raidDb, existing);
     if(existing === html){ unchanged++; continue; }
     written++;
     if(!check){
