@@ -1,0 +1,76 @@
+name: Generate guides
+
+on:
+  push:
+    branches: [main]
+    paths:
+      # The template and the generator: a change to either rebuilds every guide page, so a
+      # template fix reaches all of them at once instead of only the next boss someone submits.
+      - "data/guide-template.html"
+      - "generate_guides.js"
+      # Guide submissions. The submission worker writes the boss's JSON and its own build of the
+      # page; rebuilding here puts that page on the current template straight away.
+      - "data/guides/*.json"
+      - "data/guides/*.html"
+      # Boss Info (types, stats, movepool) is filled in from these for a page that has none yet.
+      - "csv/pokemon-stats.csv"
+      - "csv/pokemon-movepool.csv"
+      - "csv/moves.csv"
+      - "csv/tier4-data.csv"
+  workflow_dispatch: {}
+    # ^ run it from the Actions tab to rebuild every guide page by hand.
+
+permissions:
+  contents: write
+
+concurrency:
+  # Same group as the other jobs that commit to main (live bosses, nav, collections), so the
+  # pushes queue instead of racing and being rejected as non-fast-forward.
+  group: commit-to-main
+  cancel-in-progress: false
+
+jobs:
+  generate-guides:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+        # generate_guides.js uses only fs and path, so there is no npm install step.
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Regenerate guide pages
+        # Every data/guides/<slug>.html from data/guide-template.html, keeping each page's
+        # filled-in Boss Info; also adds any guide missing from sitemap.xml.
+        run: node generate_guides.js
+
+      - name: Stamp the nav
+        # A push made by this job doesn't start generate-nav.yml (GitHub never starts workflows
+        # from pushes made with the built-in token), so the pages get the current menu here.
+        run: python generate_nav.py
+
+      - name: Verify
+        run: node generate_guides.js --check
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Guide pages already up to date, nothing to commit."
+          else
+            git status --short
+            git add -A
+            git commit -m "Regenerate guide pages from data/guide-template.html"
+            # Rebase first in case another bot landed a commit while this job ran.
+            git pull --rebase
+            git push
+          fi
