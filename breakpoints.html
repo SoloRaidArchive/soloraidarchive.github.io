@@ -429,6 +429,13 @@ if ("serviceWorker" in navigator) {
   .bk-split .bk-h, .bk-split .bk-r{ grid-template-columns:minmax(0,1fr) auto; column-gap:18px; padding-right:4px; }
   .bk-sub:first-child{ padding-top:6px; }
   .bk-r.on{ background:color-mix(in srgb, var(--ink) 7%, transparent); }
+  /* Bulkpoints: a row opens into the boss's fast move */
+  .bk-fm{ display:none; grid-column:1 / -1; font:600 12.5px 'Inter',sans-serif; color:var(--ink-dim); padding:0 0 6px 36px; }
+  .bk-fm b{ color:var(--ink); font-weight:700; }
+  .bk-r.on .bk-fm{ display:block; }
+  #bkBulk .bk-r .bk-mon::after{ content:""; flex:none; width:0; height:0; margin-left:2px; border-left:4px solid currentColor; border-top:3.5px solid transparent; border-bottom:3.5px solid transparent; opacity:.45; transition:transform .15s; }
+  #bkBulk .bk-r.on .bk-mon::after{ transform:rotate(90deg); }
+  .bk-side-fm{ font:700 12px 'Manrope',sans-serif; color:var(--ink-dim); margin-left:8px; white-space:nowrap; }
   .bk-side{ position:sticky; top:90px; min-width:0; }
   .bk-side-h, .bk-mini-row .bk-side-h{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 8px; }
   .bk-side-k{ font:800 10px 'Manrope',sans-serif; letter-spacing:.07em; text-transform:uppercase; }
@@ -1030,7 +1037,9 @@ function parse(text){
   if(cell || row.length){ row.push(cell); rows.push(row); }
   return rows.filter(r => r.some(x => x.trim()));
 }
-const get = url => fetch(url).then(r => { if(!r.ok) throw new Error(url + " " + r.status); return r.text(); }).then(parse);
+// cache: "no-cache" - ask the server whether the CSV changed (a quick check) instead of reusing the
+// browser's copy for up to 10 minutes, so a CSV edit shows up as soon as GitHub Pages publishes it
+const get = url => fetch(url, { cache: "no-cache" }).then(r => { if(!r.ok) throw new Error(url + " " + r.status); return r.text(); }).then(parse);
 // a Pokémon's entry, falling back from "Shadow X" to X (same stats and typing)
 const mon = n => DEX[key(n)] || DEX[key(n).replace(/^shadow\s+/, "")] || null;
 const typesOf = n => TYPES[key(n)] || TYPES[key(n).replace(/^shadow\s+/, "")] || [];
@@ -1161,7 +1170,9 @@ function calc(){
   SHOWN = { brk, blk };
   const none = `<div class="bk-empty">None.</div>`;
   const row = (r, i, k) => `<div class="bk-r${r.at > (k === "bp" ? opt.atk : opt.def) ? " bk-more" : ""}" role="button" tabindex="0" data-k="${k}" data-i="${i}"><span class="bk-mon">${sprite(r.b.n)}<b>${esc(r.b.n)}</b></span>`
-    + `<span class="bk-d n ${k === "bp" ? "up" : "down"}">${r.d[0]} → ${r.d[1]}</span></div>`;
+    + `<span class="bk-d n ${k === "bp" ? "up" : "down"}">${r.d[0]} → ${r.d[1]}</span>`
+    // bulkpoints: the boss's fast move behind the numbers (its most-archived one), shown once the row is opened
+    + (k === "bk" && r.b.fm ? `<span class="bk-fm">Boss fast move: <b>${esc(r.b.fm)}</b></span>` : "") + `</div>`;
   // each IV under its own heading: the IV picked, then each higher one
   const list = (L, k, stat) => L.map((r, i) => (i === 0 || L[i - 1].at !== r.at ? `<div class="bk-sub">${r.at} ${stat}</div>` : "") + row(r, i, k)).join("");
   const mine = (L, v) => L.some(r => r.at === v);
@@ -1236,7 +1247,7 @@ function drawMini(host, bossName, k){
   ivs.forEach(iv => { g += `<span class="rl${iv === me ? " on" : ""}">${iv}</span>`;
     lvs.forEach(L => { const d = f(iv, L); g += `<span class="c${iv === me && L === opt.lv ? " me" : ""}" style="background:${shade(d)}" title="${k === "bp" ? "Attack" : "Defense"} IV ${iv} · Level ${L}: ${d}">${d}</span>`; }); });
   g += `<span class="rl ax">${k === "bp" ? "Atk" : "Def"}</span>` + lvs.map(L => `<span class="cl">${Number.isInteger(L) && (L % 2 === 0 || L === 53) ? L : ""}</span>`).join("") + `</div>`;
-  host.innerHTML = `<div class="bk-side-h"><span class="bk-mon">${sprite(b.n)}<b>${esc(b.n)}</b></span><span class="bk-side-k ${k}">${k === "bp" ? "Damage dealt" : "Damage taken"}</span></div>` + g;
+  host.innerHTML = `<div class="bk-side-h"><span class="bk-mon">${sprite(b.n)}<b>${esc(b.n)}</b>${k === "bk" && b.fm ? `<span class="bk-side-fm">${esc(b.fm)}</span>` : ""}</span><span class="bk-side-k ${k}">${k === "bp" ? "Damage dealt" : "Damage taken"}</span></div>` + g;
 }
 function showSide(n, k){
   SIDE.n = n; SIDE.k = k;
