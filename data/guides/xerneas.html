@@ -8,6 +8,15 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../../assets/icons/favicon-16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../../assets/icons/favicon-180.png">
+<!-- PWA install support -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#3d9dff">
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
+}
+</script>
+<!-- /PWA install support -->
 <meta name="description" content="How to solo Xerneas in Pokémon GO: exact battle parties, weather conditions, and difficulty routes from real recorded solo clears, with video proof for every strategy.">
 <link rel="canonical" href="https://soloraidarchive.github.io/data/guides/xerneas.html">
 <meta property="og:type" content="article">
@@ -61,13 +70,21 @@
     position:sticky; top:0; z-index:15; background: var(--bg1);
     padding: 10px 16px; border-bottom: 1px solid var(--border);
   }
-  .sticky-header-row{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; position:relative; }
+  /* min-height matches the hamburger's 44px hit area plus its 3px shadow on each side, so the
+     button sits inside the bar instead of spilling past its top and bottom edges. Pages that
+     already reserve this on .sticky-header-title-row render a 65px bar; this brings the rest to
+     the same height with the same mechanism rather than a second one. Any future control added
+     to this row inherits the clearance instead of needing its own fix. */
+  .sticky-header-row{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; position:relative; min-height:44px; }
   .sticky-header-row .hamburger-btn{ position:absolute; right:0; }
   .page-title-sm{ font-family:'Manrope', sans-serif; font-weight:800; font-size:18px; margin:0; color: var(--text); text-align:center; }
 
+  /* 44px, not 38: this is the only always-available navigation control on mobile and 38px is
+     below every touch-target guideline. It renders 44x44 on 12 other pages - the 38px value
+     lived in a second, independent .hamburger-btn rule that these pages happened to inherit. */
   .hamburger-btn{
     flex-shrink:0; z-index:20; -webkit-tap-highlight-color:transparent;
-    width:38px; height:38px; border-radius:50%;
+    width:44px; height:44px; border-radius:50%;
     background: var(--card); border:2px solid var(--border);
     cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:4px; box-shadow: 0 3px 0 rgba(0,0,0,0.06); transition: transform .15s;
@@ -162,6 +179,23 @@
   .move-type-icon{ width:13px; height:13px; flex-shrink:0; object-fit:contain; filter:brightness(0) invert(1); }
 
   .route-row{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  /* ---- layout reservations (CLS) ----------------------------------------------------------
+     Everything below is filled by loadGuide() after the guide JSON resolves. Measured on a
+     throttled phone, the un-reserved page scored 0.480 CLS: #strategy-display grew 75 -> 2211px,
+     the two movepool rows 0 -> 26px each, and #route-row shrank 75 -> 40px as its "Loading..."
+     placeholder was replaced. Reserving each slot means the content lands in space already
+     allocated instead of displacing the footer.
+     min-height on #strategy-display only bites while it is near-empty; once the routes render
+     it is far taller, so this costs nothing after load. */
+  #strategy-display{ min-height: 80vh; }
+  #fast-move-row, #charge-move-row{ min-height: 26px; }
+  /* Charge rows wrap to two lines on a phone for 10 of 13 bosses, so 58px is the common case
+     rather than the minimum. Mega Starmie is a deliberate outlier - its movepool lists all 16
+     Hidden Power variants as separate fast moves, so no sane reservation covers it; over-
+     reserving for that one page would leave visible dead space on the other twelve. */
+  @media (max-width:700px){ #charge-move-row{ min-height: 58px; } }
+  .route-row{ min-height: 40px; align-content: flex-start; }
+  .route-row .load-state{ line-height: 40px; padding: 0; margin: 0; }
   .route-btn{
     font-family:'Manrope', sans-serif; font-weight:700; font-size:12px;
     background: var(--card); color: var(--text-dim); border:1.5px solid var(--border);
@@ -249,7 +283,16 @@
     font-family:'Inter',sans-serif; font-weight:700; font-size:10px; color: var(--blue-dark);
     background: var(--accent-soft); padding:2px 9px; border-radius:999px;
   }
-  .strategy-text{ font-size:14px; color: var(--text); line-height:1.4; margin:0 0 6px; }
+  /* These regions hold text typed or pasted by contributors through the Quill editor, so their
+     content is unbounded by definition. A single unbreakable token - a pasted YouTube URL in one
+     guide - pushed the page 20px wider than a 320px viewport and gave the whole document a
+     horizontal scrollbar. `anywhere` lets the browser break inside such a token as a last resort;
+     normal words are unaffected because it only applies when a line cannot otherwise fit. This is
+     a property of user-generated content, so it belongs in the template rather than being patched
+     per guide as future submissions reintroduce it. */
+  .strategy-text{ font-size:14px; color: var(--text); line-height:1.4; margin:0 0 6px;
+    overflow-wrap:anywhere; }
+  .strategy-text a, .strategy-block a{ overflow-wrap:anywhere; }
   .strategy-text p{ margin:0 0 6px; }
   .strategy-text h2{ font-family:'Manrope', sans-serif; font-weight:800; font-size:17px; margin:14px 0 6px; }
   .strategy-text h3{ font-family:'Manrope', sans-serif; font-weight:700; font-size:15px; margin:12px 0 5px; }
@@ -260,9 +303,10 @@
   .strategy-text li[data-list="bullet"]::before{ content:"\2022"; display:inline-block; margin-left:-1.2em; margin-right:.3em; width:1em; }
   .strategy-text li[data-list="ordered"]{ counter-increment:list-0; }
   .strategy-text li[data-list="ordered"]::before{ content:counter(list-0) ". "; display:inline-block; margin-left:-1.4em; margin-right:.3em; width:1.2em; }
-  /* Nested list levels. Quill marks an indented item with ql-indent-1 .. ql-indent-8
-     instead of nesting a real <ul>, so without these a sub-bullet renders flush against
-     its parent. Kept identical to data/guide-template.html - see the note on the two copies. */
+  /* Nested list levels. Quill marks an indented item with class ql-indent-1 .. ql-indent-8
+     rather than nesting a real <ul>, so without these rules a sub-bullet rendered flush against
+     its parent and looked like an ordinary row. Padding matches the 22px base indent.
+     Ordered lists restart their counter at each level so 1,2,3 does not continue across depths. */
   .strategy-text li.ql-indent-1{ padding-left:1.6em; counter-reset:list-1; }
   .strategy-text li.ql-indent-2{ padding-left:3.2em; counter-reset:list-2; }
   .strategy-text li.ql-indent-3{ padding-left:4.8em; counter-reset:list-3; }
@@ -274,11 +318,11 @@
   .strategy-text li.ql-indent-1[data-list="bullet"]::before,
   .strategy-text li.ql-indent-3[data-list="bullet"]::before,
   .strategy-text li.ql-indent-5[data-list="bullet"]::before,
-  .strategy-text li.ql-indent-7[data-list="bullet"]::before{ content:"\25E6"; }
+  .strategy-text li.ql-indent-7[data-list="bullet"]::before{ content:"\25E6"; }   /* hollow bullet */
   .strategy-text li.ql-indent-2[data-list="bullet"]::before,
   .strategy-text li.ql-indent-4[data-list="bullet"]::before,
   .strategy-text li.ql-indent-6[data-list="bullet"]::before,
-  .strategy-text li.ql-indent-8[data-list="bullet"]::before{ content:"\25AA"; }
+  .strategy-text li.ql-indent-8[data-list="bullet"]::before{ content:"\25AA"; }   /* small square */
   .strategy-text img{ max-width:100%; border-radius:8px; margin:6px 0; }
   .strategy-text strong{ font-weight:800; }
   .strategy-text a{ color:#0e8f82; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
@@ -674,11 +718,32 @@ function toDbSlug(name){
   return n.replace(/\s+/g, "-");
 }
 const GOHUB_OVERRIDES = {
+  // The Origin formes have no animated sprite on the CDN - "dialga-origin.gif" and
+  // "palkia-origin.gif" both 404 - so they fall back to the static pogo-256 art. Giratina
+  // Origin does have a .gif, which is why it never showed this problem.
+  "palkia origin": "https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/graphics/pogo-256/palkia-origin.png",
+  "dialga origin": "https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/graphics/pogo-256/dialga-origin.png",
+  // Mega Lucario Z has no sprite on the mgrann03 CDN - the generic mega rule produces
+  // "lucario-z-mega.gif", which 404s - so it falls back to this hosted image. Same entry
+  // pokemon-stats.html already carried; the other pages were simply missing it.
+  "mega lucario z": "https://i.pokebase.app/pokemongo/reXolE7NB52Hq4WOJE5lO.png",
   "mega raichu x": "https://db.pokemongohub.net/images/official/full/026_mega_x_with_bg.webp",
   "mega raichu y": "https://db.pokemongohub.net/images/official/full/026_mega_y_with_bg.webp",
   "mega complete zygarde": "https://db.pokemongohub.net/images/official/full/718_mega_with_bg.webp",
 };
 const ANI_OVERRIDES = {
+  "type: null": "typenull", "shadow type: null": "typenull",   // the sprite CDN drops the colon and the space
+  // names the sprite CDN spells without spaces / punctuation (checked against the CDN)
+  "archuladon": "archaludon", "brute bonnet": "brutebonnet", "chi-yu": "chiyu", "chien-pao": "chienpao",
+  "farfetch'd": "farfetchd", "flabébé": "flabebe", "flutter mane": "fluttermane",
+  "gouging fire": "gougingfire", "great tusk": "greattusk", "hakamo-o": "hakamoo", "jangmo-o": "jangmoo",
+  "kommo-o": "kommoo", "mime jr.": "mimejr", "mr. mime": "mrmime", "mr. rime": "mrrime",
+  "nidoran♀": "nidoranf", "nidoran♂": "nidoranm", "oinkologne male": "oinkologne",
+  "oricorio pa'u": "oricorio-pau", "oricorio pom-pom": "oricorio-pompom", "porygon-z": "porygonz",
+  "raging bolt": "ragingbolt", "roaring moon": "roaringmoon", "sandy shocks": "sandyshocks",
+  "scream tail": "screamtail", "sirfetch’d": "sirfetchd", "slither wing": "slitherwing", "ting-lu": "tinglu",
+  "ultra necrozma": "necrozma-ultra", "urshifu rapid strike": "urshifu-rapidstrike",
+  "urshifu single strike": "urshifu", "walking wake": "walkingwake", "wo-chien": "wochien",
   // Regional forms whose CDN filename does not follow the "<name>-<region>" rule the generic
   // regional branch produces. Each of these 404s without an entry here; the names were confirmed
   // against the sprite CDN rather than guessed.
@@ -692,16 +757,23 @@ const ANI_OVERRIDES = {
   "zacian crown": "zacian-crownedsword",
   "zamazenta crown": "zamazenta-crownedshield",
   "tapu koko": "tapukoko", "tapu lele": "tapulele", "tapu bulu": "tapubulu", "tapu fini": "tapufini",
+  // Aegislash's two forms. Shield is the CDN's base file, so the generic rule's
+  // "aegislash-shield" 404s; Blade does have its own file. Both confirmed against the CDN.
+  "aegislash shield": "aegislash", "aegislash": "aegislash",
+  "aegislash blade": "aegislash-blade",
   "necrozma dusk mane": "necrozma-duskmane", "ndm": "necrozma-duskmane",
   "necrozma dawn wings": "necrozma-dawnwings",
   "mega charizard x": "charizard-megax", "mega charizard y": "charizard-megay",
   "mega mewtwo x": "mewtwo-megax", "mega mewtwo y": "mewtwo-megay",
-  "ho-oh": "hooh",
+  "ho-oh": "hooh", "god king bidoof": "bidoof",
   "landorus i": "landorus-incarnate", "landorus-t": "landorus-therian",
   "thundurus i": "thundurus-incarnate", "thundurus t": "thundurus-therian",
   "tornadus i": "tornadus-incarnate", "tornadus t": "tornadus-therian",
 };
 const ANI_URL_OVERRIDES = {
+  // Self-hosted: the external fallback host sends no CORS header, so the canvas export
+  // ("Copy as image") could not draw it. Same-origin removes that constraint.
+  "mega lucario z": "assets/sprites/lucario-megaz.png",
   "palkia origin": "https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/graphics/pogo-256/palkia-origin.png",
   "dialga origin": "https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/graphics/pogo-256/dialga-origin.png",
 };
@@ -714,7 +786,10 @@ const ANI_URL_OVERRIDES = {
 const LOCAL_SPRITES = new Set(["abomasnow-mega", "absol-mega", "aerodactyl-mega", "aggron-mega", "alakazam-mega", "altaria-mega", "ampharos-mega", "articuno", "audino-mega", "azelf", "banette-mega", "baxcalibur", "beedrill-mega", "blacephalon", "blastoise-mega", "blaziken", "blaziken-mega", "buzzwole", "camerupt-mega", "celesteela", "charizard-megax", "charizard-megay", "darkrai", "deoxys", "deoxys-attack", "dialga", "diancie-mega", "dragonite-mega", "enamorus-incarnate", "enamorus-therian", "entei", "eternatus", "excadrill", "gallade-mega", "garchomp", "garchomp-mega", "gardevoir-mega", "genesect", "gengar", "gengar-mega", "giratina-altered", "giratina-origin", "glalie-mega", "groudon", "groudon-primal", "guzzlord", "gyarados-mega", "heatran", "heracross-mega", "hooh", "houndoom-mega", "kangaskhan-mega", "kartana", "keldeo", "keldeo-resolute", "kyogre", "kyogre-primal", "kyurem", "kyurem-black", "kyurem-white", "landorus-incarnate", "landorus-therian", "latios", "lopunny-mega", "lucario-mega", "mamoswine", "manectric-mega", "mawile-mega", "medicham-mega", "metagross-mega", "mewtwo", "mewtwo-megay", "necrozma", "necrozma-dawnwings", "necrozma-duskmane", "nihilego", "palkia", "pheromosa", "pidgeot-mega", "pinsir-mega", "rampardos", "rayquaza-mega", "regidrago", "regieleki", "regigigas", "reshiram", "rhyperior", "sableye-mega", "salamence", "salamence-mega", "sceptile-mega", "scizor-mega", "sharpedo-mega", "skarmory-mega", "slowbro-mega", "solgaleo", "stakataka", "starmie-mega", "steelix-mega", "swampert-mega", "tapubulu", "tapukoko", "tapulele", "terrakion", "thundurus-incarnate", "thundurus-therian", "tornadus-incarnate", "tornadus-therian", "tyranitar-mega", "tyrantrum", "venusaur-mega", "virizion", "xerneas", "xurkitree", "yveltal", "zacian-crownedsword", "zamazenta-crownedshield", "zamazenta-hero", "zapdos", "zekrom"]);
 function monSpriteUrl(name){
   const key = name.trim().toLowerCase();
-  if (GOHUB_OVERRIDES[key]) return GOHUB_OVERRIDES[key];
+  // Shadow-stripped key tried too, matching the ANI_OVERRIDES lookup below - otherwise
+  // "Shadow Mega Lucario Z" misses the override its base form has.
+  const gohub = GOHUB_OVERRIDES[key] || GOHUB_OVERRIDES[key.replace(/^shadow\s+/, "")];
+  if (gohub) return gohub;
   if (ANI_URL_OVERRIDES[key]) return ANI_URL_OVERRIDES[key];
   const slug = (ANI_OVERRIDES[key] || ANI_OVERRIDES[key.replace(/^shadow\s+/, "")] || toDbSlug(name)).replace(/-alolan$/, "-alola");
   if (LOCAL_SPRITES.has(slug)) return `../../assets/sprites/${slug}.gif`;
@@ -725,9 +800,9 @@ function battleMonIconHtml(name){
   const isShadow = /^shadow\s+/i.test(name.trim());
   const src = monSpriteUrl(name);
   if(isShadow){
-    return `<div class="battle-mon-icon shadow-mist"><img src="${src}" alt="${escapeAttr(name)}" title="${escapeAttr(name)}" onerror="this.parentElement.style.background=\'var(--accent-soft)\'; this.remove();"></div>`;
+    return `<div class="battle-mon-icon shadow-mist"><img src="${src}" alt="${escapeAttr(name)}" title="${escapeAttr(name)}" onerror="this.parentElement.style.background='var(--accent-soft)'; this.remove();"></div>`;
   }
-  return `<div class="battle-mon-icon"><img src="${src}" alt="${escapeAttr(name)}" title="${escapeAttr(name)}" onerror="this.parentElement.style.background=\'var(--accent-soft)\'; this.remove();"></div>`;
+  return `<div class="battle-mon-icon"><img src="${src}" alt="${escapeAttr(name)}" title="${escapeAttr(name)}" onerror="this.parentElement.style.background='var(--accent-soft)'; this.remove();"></div>`;
 }
 function roleBadgeClass(role){
   return `role-badge role-${role.toLowerCase().replace(/\s+/g, '-')}`;
