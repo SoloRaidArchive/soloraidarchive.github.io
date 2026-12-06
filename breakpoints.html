@@ -430,8 +430,7 @@ if ("serviceWorker" in navigator) {
   .bk-sub:first-child{ padding-top:6px; }
   .bk-r.on{ background:color-mix(in srgb, var(--ink) 7%, transparent); }
   /* Bulkpoints: a row opens into the boss's fast move */
-  .bk-fm{ display:none; grid-column:1 / -1; font:600 12.5px 'Inter',sans-serif; color:var(--ink-dim); padding:0 0 6px 36px; }
-  .bk-fm b{ color:var(--ink); font-weight:700; }
+  .bk-fm{ display:none; grid-column:1 / -1; font:700 12.5px 'Inter',sans-serif; color:var(--ink-dim); padding:0 0 6px 36px; }
   .bk-r.on .bk-fm{ display:block; }
   #bkBulk .bk-r .bk-mon::after{ content:""; flex:none; width:0; height:0; margin-left:2px; border-left:4px solid currentColor; border-top:3.5px solid transparent; border-bottom:3.5px solid transparent; opacity:.45; transition:transform .15s; }
   #bkBulk .bk-r.on .bk-mon::after{ transform:rotate(90deg); }
@@ -1172,7 +1171,7 @@ function calc(){
   const row = (r, i, k) => `<div class="bk-r${r.at > (k === "bp" ? opt.atk : opt.def) ? " bk-more" : ""}" role="button" tabindex="0" data-k="${k}" data-i="${i}"><span class="bk-mon">${sprite(r.b.n)}<b>${esc(r.b.n)}</b></span>`
     + `<span class="bk-d n ${k === "bp" ? "up" : "down"}">${r.d[0]} → ${r.d[1]}</span>`
     // bulkpoints: the boss's fast move behind the numbers (its most-archived one), shown once the row is opened
-    + (k === "bk" && r.b.fm ? `<span class="bk-fm">Boss fast move: <b>${esc(r.b.fm)}</b></span>` : "") + `</div>`;
+    + (k === "bk" && r.b.fm ? `<span class="bk-fm">${esc(r.b.fm)}</span>` : "") + `</div>`;
   // each IV under its own heading: the IV picked, then each higher one
   const list = (L, k, stat) => L.map((r, i) => (i === 0 || L[i - 1].at !== r.at ? `<div class="bk-sub">${r.at} ${stat}</div>` : "") + row(r, i, k)).join("");
   const mine = (L, v) => L.some(r => r.at === v);
