@@ -1124,6 +1124,25 @@ def _carry_forward_month(date_groups, out_path, now):
     return date_groups + carried
 
 
+def _refresh_from_archive(date_groups, known_bosses):
+    """Each boss's star rating, weather and archive page, read from the archive again on every run.
+
+    A boss's details are copied from the archive when it is first added to a group, and a group
+    carried forward from an earlier run (_carry_forward_month) kept them as they were then - so
+    re-rating a boss in the archive never reached it: Regidrago, re-rated 3 -> 2 stars, still
+    showed 3 in a carried event group while its freshly pulled entry showed 2. Only these three
+    fields are touched; the boss list, names, dates and categories are left exactly as they are.
+    """
+    for g in date_groups:
+        for b in g.get("bosses", []):
+            name = b.get("name") or ""
+            info = known_bosses.get(normalize_name(name)) or known_bosses.get(name.lower())
+            if info:
+                b["difficulty"] = info["difficulty"]
+                b["weather"] = info["weather"]
+                b["archivePage"] = info["archivePage"]
+
+
 def main():
     known_bosses = load_known_bosses()
     print(f"Loaded {len(known_bosses)} known boss names from this site's own archives")
@@ -1423,6 +1442,7 @@ def main():
     # moves future -> active -> passed in place instead of disappearing from the file.
     for g in date_groups:
         g["status"] = _status_for(g.get("startDate"), g.get("endDate"), _now)
+    _refresh_from_archive(date_groups, known_bosses)
 
     output = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
