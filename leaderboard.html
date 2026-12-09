@@ -614,9 +614,10 @@ applyTheme(initialTheme);
     runs.forEach(r => {
       if(!r.Player || !(r.Star in BASE)) return;
       const p = who(r.Player), k = norm(p);
-      const e = P[k] || (P[k] = { handle: p, stars: {}, yt: "", x: false, vod: "" });
+      const e = P[k] || (P[k] = { handle: p, stars: {}, yt: "", x: false, tt: "", vod: "" });
       if(!e.yt && /youtu/.test(r.Link)) e.yt = r.Player;
       if(/(^|\/\/)(www\.)?(x|twitter|fixupx|fxtwitter|vxtwitter)\.com\//i.test(r.Link)) e.x = true;
+      if(!e.tt && /tiktok\.com\//i.test(r.Link)) e.tt = r.Player;   // (their TikTok account, for the link on their name)
       if(!e.vod) e.vod = r.Link;   // for a raider named only in a run's Notes
       (e.stars[r.Star] = e.stars[r.Star] || new Set()).add(r.Link.replace(/[?&]si=[^&]*/, ""));
     });
@@ -626,7 +627,7 @@ applyTheme(initialTheme);
       const top = STARS.find(s => n(s));
       const points = base + (top ? BONUS[top] : 0);
       const tier = (TIERS.find(([, m]) => points >= m) || [""])[0];
-      return { handle: e.handle, name: (n => { const h = e.handle.replace(/^@/, ""); return !n ? h : n.toLowerCase() === h.toLowerCase() && n === n.toLowerCase() ? h : n; })(nameOf[e.handle.toLowerCase()]), color: colorOf[norm(e.handle)] || "", url: linkOf[norm(e.handle)] || (e.yt ? "https://www.youtube.com/" + e.yt : e.x || !e.vod ? "https://x.com/" + e.handle.replace(/^@/, "") : e.vod), points, tier };
+      return { handle: e.handle, name: (n => { const h = e.handle.replace(/^@/, ""); return !n ? h : n.toLowerCase() === h.toLowerCase() && n === n.toLowerCase() ? h : n; })(nameOf[e.handle.toLowerCase()]), color: colorOf[norm(e.handle)] || "", url: linkOf[norm(e.handle)] || (e.yt ? "https://www.youtube.com/" + e.yt : e.tt && !e.x ? "https://www.tiktok.com/" + e.tt : e.x || !e.vod ? "https://x.com/" + e.handle.replace(/^@/, "") : e.vod), points, tier };
     }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
     host.innerHTML = how() + TIERS.map(([t, m, c]) => {
       const L = list.filter(x => x.tier === t); if(!L.length) return "";

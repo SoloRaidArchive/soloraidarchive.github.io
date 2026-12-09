@@ -4,8 +4,11 @@
 Writes:
   csv/vod-authors.csv   Link, Player, Name   - who posted each VOD. A YouTube link is looked up once
                         (YouTube's public oEmbed: the channel's @handle and name, no API key);
-                        an X / fixupx link names its poster in the URL; any other link (Reddit, a
-                        short link) takes its author from the run's Notes - "Author: name". Rows
+                        an X / fixupx link names its poster in the URL; so does a TikTok video
+                        link (tiktok.com/@handle/video/...: the account's @handle is the author,
+                        its display name looked up through TikTok's public oEmbed), and a TikTok
+                        short link (vm.tiktok.com/...) is looked up there for both; any other link
+                        (Reddit, a short link) takes its author from the run's Notes - "Author: name". Rows
                         already here are kept, so each link is only ever looked up once, and a name
                         fixed by hand stays.
   csv/vod-runs.csv      Star, Run, Player, Link, Archive - one row per VOD:
@@ -58,6 +61,30 @@ def x_handle(u):
     return "@" + m.group(1) if m and m.group(1).lower() != "i" else None   # x.com/i/status/... names nobody
 
 
+def tiktok_handle(u):
+    """tiktok.com/@tenbatzu.sensei/video/7668... -> "@tenbatzu.sensei" (the account's handle)."""
+    m = re.match(r"https?://(?:www\.|m\.)?tiktok\.com/(@[^/?#]+)/(?:video|photo)/", u, re.I)
+    return urllib.parse.unquote(m.group(1)) if m else None
+
+
+def tiktok_short(u):
+    """A TikTok share link that doesn't name the account: vm.tiktok.com/..., vt.tiktok.com/..., tiktok.com/t/..."""
+    return bool(re.match(r"https?://(?:(?:vm|vt)\.tiktok\.com/|(?:www\.)?tiktok\.com/t/)", u, re.I))
+
+
+def lookup_tiktok(link):
+    """TikTok's public oEmbed (no API key): the poster's @handle and display name."""
+    url = "https://www.tiktok.com/oembed?url=" + urllib.parse.quote(link, safe="")
+    req = urllib.request.Request(url, headers={"User-Agent": "soloraidarchive-leaderboard"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        j = json.load(r)
+    h = j.get("author_unique_id") or (re.search(r"/@([^/?#]+)", j.get("author_url", "")) or [None, ""])[1]
+    if not h:
+        raise ValueError("no author in TikTok's answer")
+    handle = "@" + urllib.parse.unquote(h).lstrip("@")
+    return handle, j.get("author_name", "") or handle.lstrip("@")
+
+
 def lookup_youtube(vid):
     url = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote("https://www.youtube.com/watch?v=" + vid, safe="")
     req = urllib.request.Request(url, headers={"User-Agent": "soloraidarchive-leaderboard"})
@@ -107,9 +134,24 @@ def main():
                 old = known.get(link)
                 known[link] = old if old and old[0].lower() == na[0].lower() else na
             elif link not in known:
-                vid, xh = youtube_id(link), x_handle(link)
+                vid, xh, th = youtube_id(link), x_handle(link), tiktok_handle(link)
                 if xh:
                     known[link] = (xh, xh.lstrip("@"))
+                elif th:   # the handle is in the link; the display name from TikTok when it answers
+                    name = th.lstrip("@")
+                    if not offline:
+                        try:
+                            h2, n2 = lookup_tiktok(link); looked += 1
+                            if h2.lower() == th.lower() and n2:
+                                name = n2
+                        except Exception as e:
+                            print(f"  TikTok name lookup failed for {link} (using the handle): {e}")
+                    known[link] = (th, name)
+                elif tiktok_short(link) and not offline:
+                    try:
+                        known[link] = lookup_tiktok(link); looked += 1
+                    except Exception as e:   # tried again on the next run
+                        failed += 1; print(f"  lookup failed for {link}: {e}")
                 elif vid and vid in by_video:
                     known[link] = by_video[vid]
                 elif vid and not offline:
@@ -128,7 +170,7 @@ def main():
             w.writerow([l, p, n])
     with open(RUNS, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=["Star", "Run", "Player", "Link", "Archive"]); w.writeheader(); w.writerows(runs)
-    print(f"{len(runs)} VOD runs, {sum(1 for r in runs if r['Player'])} with a player; {looked} new YouTube lookups, {failed} failed.")
+    print(f"{len(runs)} VOD runs, {sum(1 for r in runs if r['Player'])} with a player; {looked} new YouTube / TikTok lookups, {failed} failed.")
 
 
 if __name__ == "__main__":
