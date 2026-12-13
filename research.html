@@ -2800,43 +2800,45 @@ function typesOf(name){
   const key = (name || "").trim().toLowerCase();
   return POKEMON_TYPES[key] || POKEMON_TYPES[key.replace(/^shadow\s+/, "")] || null;
 }
-// A selected type must match BOTH the raider's own typing AND one of the charge moves it was
-// actually recorded using - a Steel/Fighting raider that only ever fired a Steel charge move is
-// not a Fighting pick. Kept as two independent lookups because each has its own unknown-data
-// escape hatch: an unrecognised NAME already matched every filter (see typesOf above), and an
-// unrecognised MOVE gets the same benefit of the doubt rather than silently vanishing.
-function chargeTypesOf(r){
+// Type chips go by the damage a raider dealt: a run counts under a type when its charge move is that
+// type - any one of them, when a cell lists several ("Blast Burn & Blaze Kick"). Under a filter a
+// raider's count is the number of such runs and nothing else: Primal Groudon with 52 runs, 3 of them
+// with Fire Punch, counts 3 under Fire, while its Precipice Blades runs count under Ground. Its own
+// typing doesn't matter, and a run whose charge move isn't on record ("Any", "Varies") counts under
+// no type.
+function runChargeTypes(i){
   const out = new Set();
-  let sawAny = false;
-  (r.instances || []).forEach(i => {
-    // One cell can hold several moves used in the same run - "Blast Burn & Blaze Kick" or
-    // "Blast Burn, Psystrike, Blaze Kick". splitMoves() validates each piece against the real
-    // move list, so every one of them contributes its own type to the filter; any one matching
-    // is enough. This previously split on "&" alone, so a comma-separated cell typed as nothing
-    // and the entry became invisible to every type chip.
-    splitMoves(i.pcharge).forEach(part => {
-      const m = part.trim().toLowerCase();
-      // Same placeholders movesetsFor() skips: these mean "moveset did not matter", not a move.
-      if(!m || /^(any|none|n\/a|varies)$/i.test(m)) return;
-      sawAny = true;
-      const ty = MOVE_TYPES[m];
-      if(ty) out.add(typeof ty === "string" ? ty : ty.type);
-    });
+  splitMoves(i.pcharge || "").forEach(part => {
+    const ty = getMoveType(part);
+    if(ty) out.add(typeof ty === "string" ? ty : ty.type);
   });
-  // No usable move data at all -> unknown, so don't filter it out.
-  return sawAny && out.size ? out : null;
+  return out;
 }
-function matchesTypeFilter(nameOrRow){
-  if(!activeTypes.size) return true;
-  const r = typeof nameOrRow === "string" ? null : nameOrRow;
-  const name = r ? r.name : nameOrRow;
-  const ts = typesOf(name);
-  if(ts && !ts.some(t => activeTypes.has(t))) return false;
-  if(!r) return true;
-  const cs = chargeTypesOf(r);
-  if(!cs) return true;
-  return [...cs].some(t => activeTypes.has(t));
+// The raider as the type chips see it: only the runs of a selected type, with its count, roles and
+// bosses worked out again from them. null when none of its runs are of a selected type.
+function typeView(r){
+  if(!activeTypes.size) return r;
+  const inst = (r.instances || []).filter(i => [...runChargeTypes(i)].some(t => activeTypes.has(t)));
+  if(!inst.length) return null;
+  const roleUsageCounts = {}, roleCounts = {}, bosses = new Map();
+  let executorCount = 0;
+  inst.forEach(i => {
+    const { primary, hasExecutor } = parseRoleTags(i.prole);
+    if(primary) roleUsageCounts[primary] = (roleUsageCounts[primary] || 0) + 1;
+    if(hasExecutor) executorCount++;
+    const cat = (i.prole || "").split(",")[0].trim();
+    if(cat) roleCounts[cat] = (roleCounts[cat] || 0) + 1;
+    const bk = (i.boss || "").toLowerCase();
+    if(bk && !bosses.has(bk)) bosses.set(bk, { name: i.boss, file: i.file });
+  });
+  const top = Object.entries(roleUsageCounts).sort((a, b) => b[1] - a[1]);
+  return Object.assign({}, r, {
+    count: inst.length, instances: inst, bosses: [...bosses.values()],
+    roles: Object.entries(roleCounts).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]),
+    roleUsageCounts, executorCount, hasExecutorTag: executorCount > 0, primaryRole: top.length ? top[0][0] : "",
+  });
 }
+function matchesTypeFilter(r){ return !!typeView(r); }
 
 function renderTypeFilter(){
   const el = document.getElementById("typeFilter");
@@ -3117,7 +3119,10 @@ function rrIcon(role, extra){
 }
 function rrRoleN(r, role){ return role === "Executor" ? (r.executorCount || 0) : ((r.roleUsageCounts || {})[role] || 0); }
 function rrAtkType(r, set){
-  const cm = set ? splitMoves(set.charge)[0] : "";
+  // under a type filter, the move of that type (Primal Groudon's Fire Punch, not its Precipice Blades)
+  const ms = set ? splitMoves(set.charge) : [];
+  const tyOf = m => { const ty = getMoveType(m); return ty ? (typeof ty === "string" ? ty : ty.type) : ""; };
+  const cm = (activeTypes.size && ms.find(m => activeTypes.has(tyOf(m)))) || ms[0] || "";
   const ty = cm ? getMoveType(cm) : null;
   const t = ty ? (typeof ty === "string" ? ty : ty.type) : "";
   return t || ((typesOf(r.name) || [])[0]) || "";
@@ -3162,7 +3167,8 @@ function renderLeaderboard(){
   renderLbBar();
   const container = document.getElementById("container");
   if(!ALL_RESULTS.length) return;   // still loading: keep the loading message
-  const base = ALL_RESULTS.filter(r => matchesTypeFilter(r));
+  // under a type filter: each raider's runs of that type, ranked by how many (see typeView)
+  const base = activeTypes.size ? ALL_RESULTS.map(typeView).filter(Boolean).sort((a, b) => b.count - a.count) : ALL_RESULTS;
   LAST_RENDERED = [];
   let html = "";
   if(LB_MODE === "overall"){
