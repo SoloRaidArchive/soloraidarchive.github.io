@@ -20,7 +20,7 @@ csv/player-aliases.csv (one player's other accounts) and does the scoring itself
     python generate_vod_runs.py            # look up new links, rewrite both CSVs
     python generate_vod_runs.py --offline  # no lookups (new YouTube links are left without a player)
 """
-import csv, json, re, sys, time, urllib.parse, urllib.request
+import csv, json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -70,6 +70,52 @@ def tiktok_handle(u):
 def tiktok_short(u):
     """A TikTok share link that doesn't name the account: vm.tiktok.com/..., vt.tiktok.com/..., tiktok.com/t/..."""
     return bool(re.match(r"https?://(?:(?:vm|vt)\.tiktok\.com/|(?:www\.)?tiktok\.com/t/)", u, re.I))
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def resolve_tiktok_short(link):
+    """A share link (vm.tiktok.com/ZGd49DK6F/) redirects to the full video address,
+    tiktok.com/@handle/video/..., which names the account. Read where it points without loading
+    the video page (TikTok refuses most scripted page loads, not the short link's redirect)."""
+    opener = urllib.request.build_opener(_NoRedirect)
+    req = urllib.request.Request(link, method="HEAD", headers={"User-Agent": "Mozilla/5.0 (soloraidarchive-leaderboard)"})
+    for _ in range(3):   # (a redirect can go through tiktok.com/t/... first)
+        try:
+            with opener.open(req, timeout=15) as r:
+                where = r.geturl()
+        except urllib.error.HTTPError as e:
+            if e.code not in (301, 302, 303, 307, 308) or not e.headers.get("Location"):
+                raise
+            where = urllib.parse.urljoin(req.full_url, e.headers["Location"])
+        if tiktok_handle(where):
+            return where
+        if where == req.full_url:
+            break
+        req = urllib.request.Request(where, method="HEAD", headers=req.headers)
+    raise ValueError(f"the short link didn't lead to an account ({where})")
+
+
+def lookup_tiktok_short(link):
+    """A TikTok share link's poster: the handle from the full address it redirects to, the display
+    name from oEmbed when it answers (else the handle). If the redirect can't be read, oEmbed with
+    the share link itself."""
+    try:
+        full = resolve_tiktok_short(link)
+    except Exception as e:
+        print(f"  couldn't follow {link} ({e}); asking oEmbed")
+        return lookup_tiktok(link)
+    handle = tiktok_handle(full)
+    try:
+        h2, name = lookup_tiktok(full)
+        if h2.lower() == handle.lower() and name:
+            return handle, name
+    except Exception as e:
+        print(f"  TikTok name lookup failed for {full} (using the handle): {e}")
+    return handle, handle.lstrip("@")
 
 
 def lookup_tiktok(link):
@@ -149,7 +195,7 @@ def main():
                     known[link] = (th, name)
                 elif tiktok_short(link) and not offline:
                     try:
-                        known[link] = lookup_tiktok(link); looked += 1
+                        known[link] = lookup_tiktok_short(link); looked += 1
                     except Exception as e:   # tried again on the next run
                         failed += 1; print(f"  lookup failed for {link}: {e}")
                 elif vid and vid in by_video:

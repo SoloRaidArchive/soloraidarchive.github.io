@@ -4473,6 +4473,8 @@ function teamStep(S, R, P, snap){
       const nextIn = primedTank() || nextFresh();
       const nm = S.mons[nextIn];
       const mainAhead = !tanksLeft || nm.owner !== blk() || (P.main.spongePos ?? -1) < nm.pos;
+      // the party plan itself puts this sponge ahead of that catch tank (its own list: "m:s,1.1,...")
+      const planned = tanksLeft && nm.owner === blk() && (P.main.spongePos ?? -1) >= 0 && P.main.spongePos < nm.pos;
       // Dodge first. Main allowed to dodge: while it has dodges left (the set number, over the whole
       // run) and is free in time to dodge -
       //  - on its turn: whenever it has the health to keep going after the dodged hit (teamMainCanKeepGoing),
@@ -4516,8 +4518,11 @@ function teamStep(S, R, P, snap){
       // and keep going vs go all in - both take this same hit, energy and all - so it is a plain
       // health check against the boss's threat (teamMainCanKeepGoing).
       // A support DPS set to "Survive only" always uses the health check (energy over the cap is fine).
+      // A sponge the party plan lists ahead of the catch tank skips the energy rule (planned): the
+      // plan says this attacker takes it, so it does whenever it is safe - it lives, and fires
+      // before the boss's next charge move.
       const mainSafe = () => (safe === null ? (safe = !!(P.mainAbsorbs && (tanksLeft && P.spongeRule !== "survive"
-        ? (snap && teamMainCanAbsorb(snap, P, t, land))
+        ? (snap && teamMainCanAbsorb(snap, P, t, land, planned))
         : teamMainCanKeepGoing(S, P, t, land)))) : safe);
       // (its sponge comes first when it is listed ahead of that catch tank - mainAhead, above)
       if(P.mainAbsorbs && mainAhead && mainSafe()){
@@ -4850,7 +4855,7 @@ function teamStep(S, R, P, snap){
       // 83 energy on a sponge it didn't need.) A dodge must keep at least 85% of the (smaller)
       // energy of the dodged hit - when the bar is too full for that, the timing is wrong for a
       // dodge and a catch tank catches it instead.
-      if(S.probe && !m.tank){
+      if(S.probe && !m.tank && !S.probe.anyEnergy){
         const gain = energyFromDamage(dmg);
         if(gain - over < (S.probe.dodge ? TEAM_DODGE_KEEP : 0.9) * gain) S.probe.done = "fail";
       }
@@ -5133,9 +5138,11 @@ function teamRunDps(S, R){
 // if: it keeps at least 90% of the hit's energy (no more than 10% over 100), survives the hit, and
 // starts its next charge move after it lands without fainting and without another boss charge move
 // arriving first. With no catch tank left, teamMainCanKeepGoing decides instead.
-function teamMainCanAbsorb(snap, P, cast, land){
+// anyEnergy: a sponge the party plan lists ahead of the catch tank - only that it lives and fires
+// before the boss's next charge move counts, not how much of the energy it keeps
+function teamMainCanAbsorb(snap, P, cast, land, anyEnergy){
   const L = teamClone(snap);
-  L.probe = { cast, land, done: null };
+  L.probe = { cast, land, done: null, anyEnergy: !!anyEnergy };
   const R = newTeamRecorder();
   for(let k = 0; k < 400 && !L.probe.done && !L.ended; k++){
     teamStep(L, R, P, null);
