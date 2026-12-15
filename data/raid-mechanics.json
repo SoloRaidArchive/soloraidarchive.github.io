@@ -89,6 +89,18 @@
           "clip": ""
         },
         {
+          "name": "Sacrifice",
+          "abbr": "Sac",
+          "desc": "Sacrificing a weak pokemon to absorb a charge move should the main DPS be too low to absorb a hit. Typically used if no catch tanks suffice for the run.",
+          "clip": ""
+        },
+        {
+          "name": "Death Swap",
+          "abbr": "DS",
+          "desc": "Be advised: Potentially a bug exploit; we're not sure. Swapping to a weak pokemon precisely on the tick the boss charge move lands. This forces an animation buffer where the Slot 1 pokemon is auto-loaded, skipping the death animation, however with missing health bar and visuals.",
+          "clip": ""
+        },
+        {
           "name": "Charge Move Delay",
           "abbr": "CM Delay",
           "desc": "Used against bosses with 1-bar charge moves. Intentionally delaying 2-bar or 3-bar charge move casts to force out fast moves instead — usually giving the player 2 free fast moves.",
