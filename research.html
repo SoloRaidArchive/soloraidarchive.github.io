@@ -2388,8 +2388,6 @@ async function buildTierShareImage(){
   const now = new Date();
   const dateTxt = now.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
   const timeTxt = now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-  const scope = (typeof activeTypes !== "undefined" && activeTypes.size)
-    ? [...activeTypes].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(" \u00b7 ") + " types" : "All types";
   // off-screen, at a fixed width: the same classes, so the page's own styles lay it out
   const stage = document.createElement("div");
   stage.setAttribute("aria-hidden", "true");
@@ -2398,13 +2396,12 @@ async function buildTierShareImage(){
     `<div style="display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin:0 0 18px;">`
     + `<div><div style="font:800 12px Manrope,sans-serif; letter-spacing:.06em; color:${blue};">SOLO RAID ARCHIVE</div>`
     + `<div style="font:800 30px/1.15 Manrope,sans-serif; margin:4px 0 4px;">Meta Tier List</div>`
-    + `<div style="font:600 13.5px Inter,sans-serif; color:${dim};">${tsEsc(scope)} \u00b7 ${rows.length} Pok\u00e9mon</div></div>`
-    + `<div style="text-align:right;"><div style="font:700 11px Manrope,sans-serif; letter-spacing:.06em; color:${dim};">SHARED</div>`
-    + `<div style="font:800 15px Manrope,sans-serif; margin-top:3px;">${tsEsc(dateTxt)}</div>`
+    + `</div>`
+    + `<div style="text-align:right;">`
+    + `<div style="font:800 15px Manrope,sans-serif;">${tsEsc(dateTxt)}</div>`
     + `<div style="font:600 13px Inter,sans-serif; color:${dim}; margin-top:2px;">${tsEsc(timeTxt)}</div></div></div>`
     + `<div class="ts-board-slot"></div>`
-    + `<div style="display:flex; justify-content:space-between; margin-top:14px; font:600 11.5px Inter,sans-serif; color:${dim};">`
-    + `<span>soloraidarchive.github.io/research.html</span><span>Tier placements are the archive's curated meta ranking</span></div>`;
+    + `<div style="margin-top:14px; font:600 11.5px Inter,sans-serif; color:${dim};">soloraidarchive.github.io/research.html</div>`;
   const board = live.cloneNode(true);
   board.querySelectorAll("img").forEach(img => {
     img.removeAttribute("loading"); img.removeAttribute("onerror");
