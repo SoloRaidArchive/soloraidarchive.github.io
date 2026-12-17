@@ -2375,12 +2375,39 @@ async function tsSettleSprites(board){
   }
   await new Promise(r => setTimeout(r, 150));   // (an onerror swap can start one more load)
 }
+// The site's fonts, put inside the picture. A captured picture can't use the page's web fonts,
+// so without this the text is drawn in a wider stand-in font and the header runs into itself.
+// Google Fonts' stylesheet and font files can be read from other sites, so they're fetched and
+// turned into data: URLs (latin subset only - the text in the picture is all latin).
+let tsFontCSSPromise = null;
+function tsFontCSS(){
+  if(tsFontCSSPromise) return tsFontCSSPromise;
+  const link = document.querySelector('link[rel="stylesheet"][href*="fonts.googleapis.com"]');
+  if(!link) return Promise.resolve("");
+  const toData = url => fetch(url).then(r => { if(!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }));
+  tsFontCSSPromise = fetch(link.href).then(r => r.text()).then(async css => {
+    const blocks = [...css.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*(@font-face\s*\{[^}]*\})/g)]
+      .filter(m => m[1] === "latin").map(m => m[2]);
+    const files = new Map();   // (each weight of a variable font names the same file)
+    const out = await Promise.all(blocks.map(async b => {
+      const m = b.match(/url\(([^)]+)\)/);
+      if(!m) return b;
+      const url = m[1].replace(/^['"]|['"]$/g, "");
+      if(!files.has(url)) files.set(url, toData(url));
+      return b.replace(m[0], `url(${await files.get(url)})`);
+    }));
+    return out.join("\n");
+  }).catch(() => { tsFontCSSPromise = null; return ""; });
+  return tsFontCSSPromise;
+}
 function tsEsc(t){ return String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 async function buildTierShareImage(){
   const live = document.querySelector("#tierContainer .tier-board");
   const rows = (typeof TIER_VISIBLE !== "undefined" && TIER_VISIBLE) ? TIER_VISIBLE : [];
   if(!live || !rows.length) return null;
   const lib = await tsLoadLib();
+  tsFontCSS();   // (start fetching the fonts while the sprites settle)
   await tsSettleSprites(live);
   const cs = getComputedStyle(document.body);
   const v = (name, fb) => (cs.getPropertyValue(name) || "").trim() || fb;
@@ -2393,19 +2420,26 @@ async function buildTierShareImage(){
   stage.setAttribute("aria-hidden", "true");
   stage.style.cssText = `position:fixed; left:-20000px; top:0; width:1040px; box-sizing:border-box; padding:34px 36px 24px; background:${bg}; color:${text}; --tm-h:48px;`;
   stage.innerHTML =
-    `<div style="display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin:0 0 18px;">`
-    + `<div><div style="font:800 12px Manrope,sans-serif; letter-spacing:.06em; color:${blue};">SOLO RAID ARCHIVE</div>`
+    `<div style="display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin:0 0 18px; white-space:nowrap;">`
+    + `<div style="flex:none;"><div style="font:800 12px Manrope,sans-serif; letter-spacing:.06em; color:${blue};">SOLO RAID ARCHIVE</div>`
     + `<div style="font:800 30px/1.15 Manrope,sans-serif; margin:4px 0 4px;">Meta Tier List</div>`
     + `</div>`
-    + `<div style="text-align:right;">`
+    + `<div style="flex:none; text-align:right;">`
     + `<div style="font:800 15px Manrope,sans-serif;">${tsEsc(dateTxt)}</div>`
     + `<div style="font:600 13px Inter,sans-serif; color:${dim}; margin-top:2px;">${tsEsc(timeTxt)}</div></div></div>`
-    + `<div class="ts-board-slot"></div>`
-    + `<div style="margin-top:14px; font:600 11.5px Inter,sans-serif; color:${dim};">soloraidarchive.github.io/research.html</div>`;
+    + `<div class="ts-board-slot"></div>`;
   const board = live.cloneNode(true);
   board.querySelectorAll("img").forEach(img => {
     img.removeAttribute("loading"); img.removeAttribute("onerror");
     if(img.src && !tsCorsSafe(img.src)) img.src = TS_CORS_PROXY + encodeURIComponent(img.src);
+  });
+  // a name shown in place of a missing sprite: keep it in its own box, clear of the type badge
+  board.querySelectorAll(".tier-mon-fallback").forEach(fb => {
+    fb.style.cssText = "display:flex; align-items:center; justify-content:center; width:62px; max-width:62px; height:var(--tm-h,48px);"
+      + " padding:0; margin:0; box-sizing:border-box; font-size:9.5px; line-height:1.2; text-align:center;"
+      + " white-space:normal; text-overflow:clip; overflow:hidden; overflow-wrap:anywhere;";
+    const badge = fb.nextElementSibling;
+    if(badge && badge.classList.contains("tier-mon-type")) badge.style.marginLeft = "2px";
   });
   stage.querySelector(".ts-board-slot").replaceWith(board);
   document.body.appendChild(stage);
@@ -2416,7 +2450,8 @@ async function buildTierShareImage(){
       : new Promise(r => { const done = () => r(); img.addEventListener("load", done, { once: true });
                            img.addEventListener("error", () => { img.remove(); r(); }, { once: true }); setTimeout(done, 8000); })));
     // (the stage sits off-screen; in the picture it's placed at the origin)
-    const opts = { pixelRatio: 2, backgroundColor: bg, width: stage.offsetWidth, height: stage.offsetHeight,
+    const fontEmbedCSS = await tsFontCSS();
+    const opts = { pixelRatio: 2, backgroundColor: bg, ...(fontEmbedCSS ? { fontEmbedCSS } : {}), width: stage.offsetWidth, height: stage.offsetHeight,
                    style: { position: "static", left: "0", top: "0", margin: "0" }, imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" };
     // Safari paints the images inside the capture only from the second pass
     const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
