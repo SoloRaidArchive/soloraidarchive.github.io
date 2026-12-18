@@ -2362,23 +2362,8 @@ function tsCorsSafe(src){
       || /(^|\.)githubusercontent\.com$|\.github\.io$|(^|\.)wsrv\.nl$/.test(u.hostname);
   }catch(e){ return false; }
 }
-// Every sprite on the board, loaded: the board loads them only as they scroll into view, and one
-// that fails goes on to its fallback or its name tag (the page's own onerror). Waits for each to
-// settle, up to 8s.
-async function tsSettleSprites(board){
-  board.querySelectorAll("img[data-src]").forEach(img => { img.src = img.dataset.src; delete img.dataset.src; });
-  const until = Date.now() + 8000;
-  while(Date.now() < until){
-    const busy = [...board.querySelectorAll("img")].some(img => img.isConnected && !img.complete);
-    if(!busy) break;
-    await new Promise(r => setTimeout(r, 120));
-  }
-  await new Promise(r => setTimeout(r, 150));   // (an onerror swap can start one more load)
-}
-// The site's fonts, put inside the picture. A captured picture can't use the page's web fonts,
-// so without this the text is drawn in a wider stand-in font and the header runs into itself.
-// Google Fonts' stylesheet and font files can be read from other sites, so they're fetched and
-// turned into data: URLs (latin subset only - the text in the picture is all latin).
+// The site's fonts, for the capture. A captured picture can't use the page's web fonts on its own,
+// so they're fetched from Google Fonts (which allows it) and passed in as data: URLs (latin only).
 let tsFontCSSPromise = null;
 function tsFontCSS(){
   if(tsFontCSSPromise) return tsFontCSSPromise;
@@ -2401,65 +2386,78 @@ function tsFontCSS(){
   }).catch(() => { tsFontCSSPromise = null; return ""; });
   return tsFontCSSPromise;
 }
-function tsEsc(t){ return String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+// A screenshot of the tier board exactly as the page shows it. Nothing on the page is changed:
+// the capture reads the board's own layout and pictures. Two things happen only inside the capture:
+//  - a picture whose host doesn't allow it to be read (pokemongohub) is fetched through wsrv.nl;
+//  - sprites further down that haven't been scrolled to yet are loaded, as scrolling would.
+// A title and the date go above it, drawn separately so the board itself is untouched.
 async function buildTierShareImage(){
   const live = document.querySelector("#tierContainer .tier-board");
-  const rows = (typeof TIER_VISIBLE !== "undefined" && TIER_VISIBLE) ? TIER_VISIBLE : [];
-  if(!live || !rows.length) return null;
+  if(!live) return null;
   const lib = await tsLoadLib();
-  tsFontCSS();   // (start fetching the fonts while the sprites settle)
-  await tsSettleSprites(live);
+  const pending = [...live.querySelectorAll("img[data-src]")];
+  pending.forEach(img => { if(typeof SPRITE_IO !== "undefined" && SPRITE_IO) SPRITE_IO.unobserve(img); img.src = img.dataset.src; delete img.dataset.src; });
+  if(pending.length){
+    const until = Date.now() + 8000;
+    while(Date.now() < until && pending.some(img => img.isConnected && !img.complete)) await new Promise(r => setTimeout(r, 120));
+    await new Promise(r => setTimeout(r, 150));
+  }
   const cs = getComputedStyle(document.body);
   const v = (name, fb) => (cs.getPropertyValue(name) || "").trim() || fb;
   const bg = v("--bg1", "#ffffff"), text = v("--text", "#1b1f2e"), dim = v("--text-dim", "#6b7387"), blue = v("--blue", "#3d9dff");
-  const now = new Date();
-  const dateTxt = now.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-  const timeTxt = now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-  // off-screen, at a fixed width: the same classes, so the page's own styles lay it out
-  const stage = document.createElement("div");
-  stage.setAttribute("aria-hidden", "true");
-  stage.style.cssText = `position:fixed; left:-20000px; top:0; width:1040px; box-sizing:border-box; padding:34px 36px 24px; background:${bg}; color:${text}; --tm-h:48px;`;
-  stage.innerHTML =
-    `<div style="display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin:0 0 18px; white-space:nowrap;">`
-    + `<div style="flex:none;"><div style="font:800 12px Manrope,sans-serif; letter-spacing:.06em; color:${blue};">SOLO RAID ARCHIVE</div>`
-    + `<div style="font:800 30px/1.15 Manrope,sans-serif; margin:4px 0 4px;">Meta Tier List</div>`
-    + `</div>`
-    + `<div style="flex:none; text-align:right;">`
-    + `<div style="font:800 15px Manrope,sans-serif;">${tsEsc(dateTxt)}</div>`
-    + `<div style="font:600 13px Inter,sans-serif; color:${dim}; margin-top:2px;">${tsEsc(timeTxt)}</div></div></div>`
-    + `<div class="ts-board-slot"></div>`;
-  const board = live.cloneNode(true);
-  board.querySelectorAll("img").forEach(img => {
-    img.removeAttribute("loading"); img.removeAttribute("onerror");
-    if(img.src && !tsCorsSafe(img.src)) img.src = TS_CORS_PROXY + encodeURIComponent(img.src);
-  });
-  // a name shown in place of a missing sprite: keep it in its own box, clear of the type badge
-  board.querySelectorAll(".tier-mon-fallback").forEach(fb => {
-    fb.style.cssText = "display:flex; align-items:center; justify-content:center; width:62px; max-width:62px; height:var(--tm-h,48px);"
-      + " padding:0; margin:0; box-sizing:border-box; font-size:9.5px; line-height:1.2; text-align:center;"
-      + " white-space:normal; text-overflow:clip; overflow:hidden; overflow-wrap:anywhere;";
-    const badge = fb.nextElementSibling;
-    if(badge && badge.classList.contains("tier-mon-type")) badge.style.marginLeft = "2px";
-  });
-  stage.querySelector(".ts-board-slot").replaceWith(board);
-  document.body.appendChild(stage);
+  const fontEmbedCSS = await tsFontCSS();
+  const realFetch = window.fetch;
+  window.fetch = function(input, init){
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if(/^https?:/i.test(url) && !tsCorsSafe(url)) return realFetch.call(window, TS_CORS_PROXY + encodeURIComponent(url), init);
+    return realFetch.call(window, input, init);
+  };
+  let shot;
   try{
-    // the clone's images load from cache (or the proxy); any that can't load are dropped rather
-    // than left as broken-image boxes
-    await Promise.all([...board.querySelectorAll("img")].map(img => img.complete && img.naturalWidth ? null
-      : new Promise(r => { const done = () => r(); img.addEventListener("load", done, { once: true });
-                           img.addEventListener("error", () => { img.remove(); r(); }, { once: true }); setTimeout(done, 8000); })));
-    // (the stage sits off-screen; in the picture it's placed at the origin)
-    const fontEmbedCSS = await tsFontCSS();
-    const opts = { pixelRatio: 2, backgroundColor: bg, ...(fontEmbedCSS ? { fontEmbedCSS } : {}), width: stage.offsetWidth, height: stage.offsetHeight,
-                   style: { position: "static", left: "0", top: "0", margin: "0" }, imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" };
+    // includeQueryParams: proxied pictures differ only in their query string - without it the
+    // library treats them all as one picture
+    const opts = { pixelRatio: 2, backgroundColor: bg, includeQueryParams: true,
+                   ...(fontEmbedCSS ? { fontEmbedCSS } : {}),
+                   imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" };
     // Safari paints the images inside the capture only from the second pass
-    const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-    if(safari) await lib.toCanvas(stage, opts).catch(() => {});
-    return await lib.toCanvas(stage, opts);
+    if(/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await lib.toCanvas(live, opts).catch(() => {});
+    shot = await lib.toCanvas(live, opts);
   } finally {
-    stage.remove();
+    window.fetch = realFetch;
   }
+  // title and date above the screenshot (date drops under the title if they wouldn't fit side by side)
+  const S = 2, pad = (live.offsetWidth < 600 ? 16 : 32) * S;
+  try{ await Promise.all(["800 30px Manrope", "800 15px Manrope", "600 13px Inter"].map(f => document.fonts.load(f))); }catch(e){}
+  const dateTxt = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  const timeTxt = new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+  const m = document.createElement("canvas").getContext("2d");
+  m.font = `800 ${30*S}px Manrope, sans-serif`; const titleW = m.measureText("Meta Tier List").width;
+  m.font = `800 ${15*S}px Manrope, sans-serif`; const dateW = Math.max(m.measureText(dateTxt).width, (m.font = `600 ${13*S}px Inter, sans-serif`, m.measureText(timeTxt).width));
+  const W = shot.width + pad * 2;
+  const stacked = titleW + dateW + 24 * S > W - pad * 2;
+  const headH = pad + (stacked ? 96 : 66) * S;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = headH + shot.height + pad;
+  const c = cv.getContext("2d");
+  c.fillStyle = bg; c.fillRect(0, 0, cv.width, cv.height);
+  c.textBaseline = "alphabetic";
+  c.fillStyle = blue; c.font = `800 ${12*S}px Manrope, sans-serif`; c.textAlign = "left";
+  try{ c.letterSpacing = `${0.7*S}px`; }catch(e){}
+  c.fillText("SOLO RAID ARCHIVE", pad, pad + 12*S);
+  try{ c.letterSpacing = "0px"; }catch(e){}
+  c.fillStyle = text; c.font = `800 ${30*S}px Manrope, sans-serif`;
+  c.fillText("Meta Tier List", pad, pad + 48*S);
+  if(stacked){
+    c.font = `800 ${15*S}px Manrope, sans-serif`; c.fillText(dateTxt, pad, pad + 74*S);
+    const after = pad + c.measureText(dateTxt).width + 10*S;
+    c.fillStyle = dim; c.font = `600 ${13*S}px Inter, sans-serif`; c.fillText(timeTxt, after, pad + 74*S);
+  } else {
+    c.textAlign = "right";
+    c.font = `800 ${15*S}px Manrope, sans-serif`; c.fillText(dateTxt, W - pad, pad + 30*S);
+    c.fillStyle = dim; c.font = `600 ${13*S}px Inter, sans-serif`; c.fillText(timeTxt, W - pad, pad + 48*S);
+  }
+  c.drawImage(shot, pad, headH);
+  return cv;
 }
 async function shareTierList(btn){
   const label = btn.querySelector("span"), old = label.textContent;
