@@ -973,9 +973,10 @@ let BOSS_SEARCH_INDEX = [];
 // "VOD"/"VOD*" header cell, read the next column), so an entry counts here if and only if it'd
 // also show the 📹 badge on the archive page.
 async function buildSearchIndexAndCompletionStats(){
-  const seen = new Set(); // avoid duplicate rows within the same archive (multiple recorded difficulties)
+  const seen = new Set(); // one search result per boss (a boss has many rows, and can be in more than one archive)
 
-  await Promise.all(SEARCH_SOURCES.map(async (source) => {
+  const found = SEARCH_SOURCES.map(() => []);   // per archive, merged in SEARCH_SOURCES order below
+  await Promise.all(SEARCH_SOURCES.map(async (source, srcIdx) => {
     const pctEl = document.getElementById(`pct-${source.archive}`);
     try{
       const res = await fetch(source.csv);
@@ -989,17 +990,11 @@ async function buildSearchIndexAndCompletionStats(){
         const boss = (cells[source.col] || "").trim();
         if(!boss) continue; // not a real data row
 
-        // search index
-        const dedupeKey = source.archive + "|" + boss.toLowerCase();
-        if(!seen.has(dedupeKey)){
-          seen.add(dedupeKey);
-          BOSS_SEARCH_INDEX.push({
-            boss,
-            slug: boss.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-            archive: source.archive,
-            label: source.label,
-          });
-        }
+        // search index - one result per boss, linking to its boss page (collections/<slug>.html,
+        // the same slug generate_collections.py writes). A boss in two archives (Regidrago) is
+        // still one page, so it's one result, labelled by the first archive it appears in.
+        const slug = boss.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        found[srcIdx].push({ boss, slug, archive: `collections/${slug}.html`, label: source.label });
 
         // completion stats
         total++;
@@ -1026,6 +1021,7 @@ async function buildSearchIndexAndCompletionStats(){
     }
   }));
 
+  found.flat().forEach(e => { if(!seen.has(e.slug)){ seen.add(e.slug); BOSS_SEARCH_INDEX.push(e); } });
   BOSS_SEARCH_INDEX.sort((a,b) => a.boss.localeCompare(b.boss));
 
   // also index any bosses with a documented guide, linking straight to their guide page -
@@ -1060,7 +1056,7 @@ function renderBossSearchResults(query){
   }
 
   resultsEl.innerHTML = matches.map(m =>
-    `<a class="boss-search-item" href="${m.isGuide ? m.archive : `${m.archive}#boss-${m.slug}`}">
+    `<a class="boss-search-item" href="${m.archive}">
       <span class="boss-search-item-name">${m.isGuide ? `<img class="boss-search-sprite ${needsShadowMist(m.boss) ? 'shadow-mist' : ''}" src="${spriteUrl(m.boss)}" alt="" onerror="if(!trySpriteShadowFallback(this, '${m.boss}')) { this.style.display='none'; }">` : ""}${escapeHtml(m.boss)}</span>
       <span class="boss-search-item-archive${m.isGuide ? " boss-search-item-guide" : ""}">${escapeHtml(m.label)}</span>
     </a>`
