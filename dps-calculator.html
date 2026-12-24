@@ -2057,6 +2057,7 @@ if ("serviceWorker" in navigator) {
   .pp-ivs input:first-child{border-left:0 !important;}
   .pp-move{display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:9px 12px; border-radius:11px; background:#161a28; border:2px solid var(--border); margin-bottom:6px; color:inherit;}
   .pp-move .n{flex:1; min-width:0; font:800 13.5px 'Manrope',sans-serif; color:var(--text);}
+  [data-theme="light"] .pp-stats, [data-theme="light"] .pp-move{background:var(--bg1);}
   .pp-ic{display:flex !important; gap:10px; align-items:center; margin-top:3px; font:700 10.5px 'Manrope',sans-serif; color:var(--text-dim);}
   .pp-ic span{display:inline-flex; align-items:center; gap:3px;}
   .pp-ic svg{width:12px; height:12px;}
@@ -11530,6 +11531,8 @@ updateCTMode();
     #teamBehaviorCard .check-item > input[type=checkbox]::after{ content:""; position:absolute; top:3px; left:3px; width:17px; height:17px; border-radius:50%; background:#d9cdc5; transition:left .15s; }
     #teamBehaviorCard .check-item > input[type=checkbox]:checked{ background:var(--accent, var(--blue)); }
     #teamBehaviorCard .check-item > input[type=checkbox]:checked::after{ left:20px; background:#fff; }
+    [data-theme="light"] #teamBehaviorCard .check-item > input[type=checkbox]:not(:checked){ background:#c9ced8; }
+    [data-theme="light"] #teamBehaviorCard .check-item > input[type=checkbox]:not(:checked)::after{ background:#fff; }
     #teamBehaviorCard .check-item:has(> input[type=checkbox]){ display:flex; align-items:center; gap:10px; width:100%; }
     /* the sticky party bar (Battle Party Simulator) */
     .mq-party{ position:sticky; z-index:30; gap:6px; padding:8px 10px; margin:0 -4px 10px; border-radius:0 0 14px 14px;
@@ -11579,6 +11582,7 @@ updateCTMode();
     .pp-ivs input{ width:100%; border-left:1px solid var(--border) !important; } .pp-ivs input:first-child{ border-left:0 !important; }
     .pp-move{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:9px 12px; border-radius:11px; background:#161a28; border:2px solid var(--border); margin-bottom:6px; color:inherit; }
     .pp-move .n{ flex:1; min-width:0; font:800 13.5px 'Manrope',sans-serif; color:var(--text); }
+    [data-theme="light"] .pp-stats, [data-theme="light"] .pp-move{ background:var(--bg1); }
     .pp-ic{ display:flex !important; gap:10px; align-items:center; margin-top:3px; font:700 10.5px 'Manrope',sans-serif; color:var(--text-dim); } .pp-ic span{ display:inline-flex; align-items:center; gap:3px; } .pp-ic svg{ width:12px; height:12px; }
     .pp-move .d{ font:800 13px ui-monospace,Menlo,monospace; color:#ff6b6b; white-space:nowrap; } .pp-move .c{ color:var(--accent, #ff8a3d); font-size:13px; }
     .pp-seg{ display:flex; gap:3px; background:var(--bg1, #1e1918); border:1.5px solid var(--border); border-radius:12px; padding:3px; }
