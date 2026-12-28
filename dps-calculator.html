@@ -4274,6 +4274,38 @@ function teamStep(S, R, P, snap){
     const win = Math.ceil(missing / A.fm.energy) * A.fm.ad + A.cm.ad;
     return hpAfter > Math.ceil(win / (P.bossFM.ad + 4)) * A.bossFmDmg;
   };
+  // Last push (the attacker in has fainted with nobody left to swap to): a benched attacker, or a
+  // catch tank, that can still build up and land its charge move before the boss's fast moves knock it
+  // out - its swap in, the fast moves it needs, then the charge move (fast move cadence as canReturn).
+  // Only when it raises the run's DPS (results otherwise end at the last safe point; the swap-timing
+  // search compares runs by DPS): Eternatus firing Dynamax Cannon off 96 energy adds 376 in ~3s, a
+  // catch tank's Outrage off 56 adds 206 in ~4.5s - about the run's own rate, so that one may not.
+  // The highest DPS: { att: k } or { tank: i }, or null.
+  const lastPushPick = () => {
+    if(S.probe || S.pushing || P.noPush) return null;
+    const E0 = S.safePoint !== null ? S.safePoint : t;
+    const sum = (until) => R.dmg.reduce((a, d) => a + (d.t <= until ? d.dmg : 0), 0);
+    const dps0 = E0 > 0 ? sum(E0) / E0 : 0, dSoFar = sum(t);
+    let best = null, bestDps = dps0;
+    const consider = (hp, energy, X, pick) => {
+      const fms = Math.ceil(Math.max(0, X.cmCost - energy) / X.fm.energy);
+      const win = TEAM_SWAP_TICKS + fms * X.fm.ad + X.cm.ad;
+      if(hp <= Math.ceil(win / (P.bossFM.ad + 4)) * X.bossFmDmg) return;   // it wouldn't live to land it
+      const dps = (dSoFar + fms * (X.fmDmg || 0) + (X.cmDmg || 0)) / (t + win);
+      if(dps > bestDps + 1e-9){ best = pick; bestDps = dps; }
+    };
+    if(P.attackers && S.bench) for(const key of Object.keys(S.bench)){
+      const k = Number(key), st = S.bench[k], A = P.attackers[k];
+      if(A && k !== (S.att || 0) && st.hp > 0) consider(st.hp, st.energy, A, { att: k });
+    }
+    // a catch tank that already caught (it holds energy from it - e.g. one that had to swap out on
+    // 56 energy, its Outrage too slow to land before the next catch tank came in)
+    for(let i = 1; i < S.mons.length; i++){
+      const x = S.mons[i];
+      if(x.tank && x.used && x.hp > 0 && x.energy > 0) consider(x.hp, x.energy, P.tanks[x.type], { tank: i });
+    }
+    return best;
+  };
   const freshNext = () => !!P.attackers && (S.attMax || 0) < P.attackers.length - 1 ? (S.attMax || 0) + 1 : -1;
   const hasNext = () => !S.probe && !!P.attackers && (freshNext() >= 0 || benched().length > 0);
   // Double back: who should take a boss charge move landing at `land` instead of the attacker in,
@@ -4366,6 +4398,9 @@ function teamStep(S, R, P, snap){
   const faint = (who) => {
     const m = S.mons[who];
     if(S.probe){ if(!m.tank) S.probe.done = "fail"; return; }
+    if(S.pushing && S.swap && S.swap.from === who) return;   // (already fainted, hit again on its way out of the last push swap)
+    // Last push: the Pokemon making it faints before its charge move lands - results stay where they were
+    if(S.pushing){ end(S.safePoint !== null ? S.safePoint : t, "finish-missed"); return; }
     R.events.push({ t, kind: m.tank ? "ct" : "main", text: `${teamLabel(P, who)} faints`, ev: { type: "faint", who } });
     if(m.tank){
       // A fainted tank's move in progress never lands; the next Pokemon comes in.
@@ -4410,6 +4445,35 @@ function teamStep(S, R, P, snap){
       return;
     }
     if(hasNext()){ startHotSwap(); return; }   // hot swap: the next attacker comes in
+    // Last push: nobody is left to take the boss's charge moves, but an attacker on the bench - or a
+    // catch tank holding energy - can still build and land its charge move (the game brings the
+    // first living slot in anyway). Eternatus sat out the end of a run on 96 of Dynamax Cannon's 100
+    // energy while Mega Dragonite went all in and fainted; one Dragon Tail would have fired it. It
+    // comes in, fires as soon as it can, and the run ends when that lands (if it lands - a faint or
+    // the boss's next charge move first leaves the results where they were).
+    {
+      const pick = lastPushPick();
+      if(pick){
+        S.pushing = true; S.safePoint = S.safePoint !== null ? S.safePoint : t;
+        if(pick.att !== undefined){
+          const k = pick.att, st = S.bench[k];
+          if(!S.probe) R.events.push({ t, kind: "main", text: `${P.attackers[k].name} comes back to finish its ${P.attackers[k].cm.n} (${Math.round(st.energy)} energy)`,
+            ev: { type: "lastPush", toAtt: k, energy: Math.round(st.energy) } });
+          startHotSwap(k);
+          S.finishing = true;
+        } else {
+          const i = pick.tank, x = S.mons[i], tp = P.tanks[x.type];
+          // one charge move to fire, and no catch to wait for or energy to hold back for a 2nd catch
+          x.cmCasts = Math.max(0, tp.casts - 1); x.waitCatch = null; x.primed = false; x.owesTap = false;
+          if(tp.doubleCatch) x.dc = Math.max(2, x.dc);
+          S.pendingSwap = null; S.autoNext = null; S.autoBack = null;
+          if(!S.probe) R.events.push({ t, kind: "ct", text: `${teamLabel(P, i)} comes back to finish its ${tp.cm.n} (${Math.round(x.energy)} energy)`,
+            ev: { type: "lastPush", who: i, energy: Math.round(x.energy) } });
+          startSwap(who, i);
+        }
+        return;
+      }
+    }
     if(S.finishing){ end(S.safePoint !== null ? S.safePoint : t, S.allIn ? "all-in-fainted" : "finish-missed"); return; }
     // The main DPS can't safely continue, so it bails at its last safe point: the last charge
     // move that landed before it would faint - everything up to there counts, catch tanks left or
@@ -4432,6 +4496,10 @@ function teamStep(S, R, P, snap){
       // see teamMainCanKeepGoing.)
       if(t !== S.probe.cast){ if(!S.probe.cmLand) S.probe.done = "fail"; }
       else if(S.probe.dodge) S.pendingDodge = { cast: t, land, latest: land - TEAM_DODGE_TICKS };
+      return;
+    }
+    if(S.pushing && (S.swap ? S.swap.to : S.active) !== 0){
+      R.decisions.push({ cast, land, outcome: "last-push", tank: null, att: S.att || 0 });
       return;
     }
     const holder = S.swap ? S.swap.to : S.active;   // who will be in when it lands
@@ -5046,6 +5114,7 @@ function teamStep(S, R, P, snap){
           startSwap(who, 0);   // back to the main
         }
       } else if(m.tank && m.cmCasts >= side.casts && !waiting){
+        if(S.pushing){ end(t, "last-push"); return; }   // the last push has landed
         // Single catch tank: it has fired its "Charge moves" setting's worth (using fast moves in
         // between as needed). If it was the last one, the rotation ends
         // the moment its final charge move lands (this tick): with no tank left for the boss's
@@ -5504,7 +5573,8 @@ function runTeamSim(c){
       const key = keyOf(offsets);
       if(memo.has(key)) return Object.assign({}, memo.get(key), { offsets });
       const sim = (allIn) => {
-        const o = Object.assign({}, P, { swapOffsets: offsets, _cps: [], _noTicks: true }); if(allIn === false) o.allIn = false;
+        // (no last push in the search: a push only adds to the run picked - see below)
+        const o = Object.assign({}, P, { swapOffsets: offsets, _cps: [], _noTicks: true, noPush: true }); if(allIn === false) o.allIn = false;
         const cp = from && from.cps && from.cps[at];
         if(cp && (!cp.cond || cp.allIn === !!o.allIn)) o.resume = { S: cp.S, R: from.R, lens: cp.lens, cond: cp.cond };
         const r = simulateTeam(o);
@@ -5536,6 +5606,15 @@ function runTeamSim(c){
       if(!improved) break;
     }
     P.swapOffsets = run.offsets;
+  }
+  // Last push (lastPushPick): the timings are chosen without it - left in, it let the search prefer a
+  // line that ends early on a quick finisher (46.8 DPS over 51s beat 43.7 over 87s) - and the run
+  // picked is then played again with it: the same fight up to its end, then the push if it raises
+  // the DPS. So it only ever adds to the run the search chose.
+  {
+    const o = Object.assign({}, P, { swapOffsets: run.offsets, _noTicks: true }); if(run.allInOff) o.allIn = false;
+    const r = simulateTeam(o), d = teamRunDps(r.S, r.R);
+    if(d >= run.dps - 1e-9) run = Object.assign({}, run, { S: r.S, R: r.R, dps: d });
   }
   const { S, R } = run;
   // (the CSV's per-tick rows: the chosen run again, from the start with its timings - the same fight - when asked for)
@@ -5842,6 +5921,7 @@ function teamLogLine(P, e){
     case "dcHold": return `${ico(v.who)} keeps its ${v.energy} energy <span class="team-dim">for a 2nd catch</span>`;
     case "autoSwap": return `<b class="team-b2b">auto-swap</b> &middot; ${v.tank !== undefined ? ico(v.tank) : aIco(v.toAtt)} comes in (first living slot)`;
     case "tankBack": return `${ico(v.who)} doubles back to fire its charge move`;
+    case "lastPush": return `${v.who !== undefined ? ico(v.who) : aIco(v.toAtt)} comes back to finish its charge move <span class="team-dim">(${v.energy} energy)</span>`;
     case "doubleBack": return `${ico(0)} doubles back to ${aIco(v.toAtt)} <span class="team-dim">(${v.energy} energy)</span>`;
     case "juice": return `${ico(0)} juices for another <b>${v.move}</b> <span class="team-dim">(${v.hp} HP, ${v.energy} energy)</span>`;
     case "fmDodge": return `${ico(0)} dodges <b>${v.move}</b> to land its <b>${v.cm}</b> <span class="team-dim">(${v.hp} HP)</span>`;
@@ -6058,6 +6138,7 @@ function renderTeamSim(P, S, R){
   const usedByType = P.tanks.map((tp, i) => new Set(upTo(R.segs).filter(s => s.who > 0 && typeOf(s.who) === i).map(s => s.who)).size);
   const reasons = withAtt(lastAtt, () => ({
     "finished": `No catch tanks left; ${P.main.name} fired its remaining ${P.main.cm.n} and the run ends as it lands`,
+    "last-push": `No one left to take the boss's charge moves; a catch tank came back to fire its remaining charge move and the run ends as it lands`,
     "finish-missed": `No catch tank left for the next ${P.bossCM.n}, and ${P.main.name} couldn't fire again before it landed; results stop when the last charge move landed`,
     "all-in-fainted": `No catch tank left; ${P.main.name} went all in for its last ${P.main.cm.n} but fainted before it landed; results stop when the last charge move landed`,
     "last-tank": `The last ${lastType.name} finished its ${lastType.cm.n}`,
