@@ -1406,6 +1406,8 @@ if ("serviceWorker" in navigator) {
   .dc-field .dc-check{ margin:0; }
   .dc-fms{ display:flex; align-items:center; gap:6px; font:700 11.5px 'Manrope',sans-serif; color:var(--text-dim); }
   .dc-fms select{ width:auto; padding:4px 8px; }
+  .dc-fms .dc-fms-num{ width:52px; padding:4px 8px; text-align:center; }
+  .dc-fms .dc-fms-num.bad{ border-color:#e5484d !important; box-shadow:0 0 0 2px rgba(229,72,77,.25); }
   .dc-fms.is-off{ opacity:.45; }
   /* A party member's stats on one slim line */
   .mini-preview.mini-strip{ display:flex; align-items:center; gap:12px; padding:6px 12px; min-height:0; }
@@ -1835,6 +1837,7 @@ if ("serviceWorker" in navigator) {
   .pp .pp-ctrow .dc-check{ height:40px; box-sizing:border-box; margin:0 !important; flex:0 0 auto; display:flex; align-items:center; white-space:nowrap; }
   .pp .pp-ctrow .dc-fms{ flex:0 0 100%; margin:0 !important; display:flex !important; align-items:center; gap:8px; font:700 11.5px 'Manrope',sans-serif; color:var(--text-dim); }   /* Fast moves on 1st swap: the row below */
   .pp .pp-ctrow .dc-fms select{ width:72px !important; flex:none; height:34px !important; }
+  .pp .pp-ctrow .dc-fms .dc-fms-num{ width:64px !important; flex:none; height:34px !important; box-sizing:border-box; }
   @media (max-width:560px){ .pp .pp-ctrow .field{ flex:1 1 0; } .pp .pp-ctrow .dc-check{ padding-left:8px; padding-right:8px; } }
   @media (max-width:560px){ .pp .pp-ctrow .field{ min-width:96px; } .pp .pp-ctrow .dfm-check{ padding-left:8px; padding-right:8px; } }   /* the steppers keep their width; Dodge FM goes to the next line */
   .pp .pp-roleseg{ margin-top:12px; }
@@ -2694,7 +2697,7 @@ if ("serviceWorker" in navigator) {
             <label class="check-item dc-check" title="Each catch tank catches two of the boss's charge moves. After its first catch it casts the set number of fast moves and swaps out without firing, keeping its energy; it comes back for the boss's next charge move and fires on the combined energy."><input type="checkbox" id="ctDoubleCatch"> Double CT</label>
             <label class="check-item dfm-check" title="After each catch, this catch tank dodges one of the boss's fast moves (usually the one chained after the charge move) before carrying on: 25% of its damage and the energy that gives, and 1.0s of its time."><input type="checkbox" id="ctDodgeFM"> Dodge FM</label>
             <label class="dc-fms is-off" id="ctDcFMsWrap" title="How many fast moves the catch tank casts after its first catch, before it swaps out to wait for the second">Fast moves on 1st swap
-        <select id="ctDcFMs" disabled><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+        <input type="text" id="ctDcFMs" class="dc-fms-num" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="1" autocomplete="off" aria-label="Fast moves on 1st swap" disabled>
       </label>
           </div>
       </div>
@@ -4212,11 +4215,17 @@ function teamStep(S, R, P, snap){
   // taps its fast move and fires: a tank that only just survives the catch (e.g. Shadow Regigigas
   // on 102 HP against Zekrom's 96-damage Outrage) would faint to a Dragon Breath with its charge
   // move unfired. Window: the tap plus its charge move(s); the boss moves every fast move + 2.0s.
+  // Only the fast moves that land before its (last) charge move does count: one that lands after
+  // can knock it out, the damage is in. (Every fast move in the window used to count: Regieleki on
+  // 91 HP after catching Tornadus-T's 81-damage Heat Wave was refused a 2nd catch - 81 plus two
+  // 6-damage Astonishes - though only one Astonish lands before its Thunder Cage.) The tap: the
+  // fast moves it still needs for its charge move after the 2nd catch's energy - its energy now,
+  // with any Lock Ons from before the 1st catch, plus the set fast moves on the 1st swap - or the
+  // one tap a swap-in owes without CM Buffer.
   const safeSecond = m => {
     const tp = P.tanks[m.type];
-    const windowTicks = tp.fm.ad + tp.cm.ad * Math.max(1, tp.casts);
-    const bossFms = Math.ceil(windowTicks / (P.bossFM.ad + 4));
-    return m.hp > tp.bossCmDmg + (tp.dodgeFM && bossFms > 0 ? Math.floor(tp.bossFmDmg * 0.25) + (bossFms - 1) * tp.bossFmDmg : bossFms * tp.bossFmDmg);
+    const e2 = Math.min(100, Math.min(100, m.energy + (tp.dcFirstFMs || 0) * tp.fm.energy) + energyFromDamage(tp.bossCmDmg));
+    return dcSecondCatchSafe(tp, m.hp, e2, P.bossFM.ad, !!P.cmBuffer);
   };
   // Priority & hot swap order: each catch tank serves the attacker whose list it is in. Strict: only
   // that one may use it. Soft: an attacker uses its own first, then borrows unused ones - from the end
@@ -5671,7 +5680,7 @@ function updateTeamPreviewFor(p, c){
     // can't safely take a 2nd catch, when the simulator fires after one and so does this block.
     const dcOn = !!(document.getElementById(p + "DoubleCatch") || {}).checked;
     const dcK = Math.max(0, parseInt((document.getElementById(p + "DcFMs") || {}).value, 10) || 0);
-    const dcSafe = dcOn && doubleCatchSafe(T, c.bossFMMove.ad);
+    const dcSafe = dcOn && doubleCatchSafe(T, c.bossFMMove.ad, dcK, false);   // (no CM Buffer in the Beta)
     const dfm = !!(document.getElementById(p + "DodgeFM") || {}).checked;   // this catch tank's Dodge FM: one fast move dodged
     const rows = [0, 1, 2].map(n => dcSafe
       ? doubleCtRow(n, { k: dcK, numCM: casts, cmEnergyCost: T.cmCost, energyFromCM: eCM, energyFromBossFM: energyFromDamage(T.bossFmDmg),
@@ -6537,11 +6546,26 @@ function doubleCtRow(n, x){
 // Would the Beta take a 2nd catch with this tank? The same test the simulator uses (safeSecond):
 // after the 1st catch it must survive another, plus the boss fast moves landing while it taps and
 // fires. If not, the simulator fires after one catch, so the catch tank DPS block shows that.
-function doubleCatchSafe(T, bossFMAD_ticks){
-  const hpAfter1 = T.hp - T.bossCmDmg;
-  const windowTicks = T.fm.ad + T.cm.ad * Math.max(1, T.casts);
-  const bossFms = Math.ceil(windowTicks / (bossFMAD_ticks + 4));
-  return hpAfter1 > T.bossCmDmg + (T.dodgeFM && bossFms > 0 ? Math.floor(T.bossFmDmg * 0.25) + (bossFms - 1) * T.bossFmDmg : bossFms * T.bossFmDmg);
+function doubleCatchSafe(T, bossFMAD_ticks, k, cmBuffer){
+  const eCM = energyFromDamage(T.bossCmDmg);
+  const e2 = Math.min(100, Math.min(100, eCM + (k || 0) * T.fm.energy) + eCM);
+  return dcSecondCatchSafe(T, T.hp - T.bossCmDmg, e2, bossFMAD_ticks, !!cmBuffer);
+}
+// The boss fast moves that land on a catch tank before its charge move does, counted from the moment
+// the boss's charge move lands: the boss picks its next move 0.5s later, the fast move lands its
+// duration after that, and the next one every fast move + 2.0s (the simulator's cadence).
+function dcHitsBefore(windowTicks, bossFMAD_ticks){
+  const first = 1 + bossFMAD_ticks;
+  return windowTicks > first ? 1 + Math.floor((windowTicks - first - 1) / (bossFMAD_ticks + 4)) : 0;
+}
+// A 2nd catch is safe if, on hpNow (after the 1st), the tank survives the boss's charge move and the
+// fast moves that land before its own (last) charge move lands. e2: its energy after the 2nd catch;
+// it taps the fast moves it still needs - at least one without CM Buffer - then fires.
+function dcSecondCatchSafe(T, hpNow, e2, bossFMAD_ticks, cmBuffer){
+  const taps = Math.max(cmBuffer ? 0 : 1, Math.ceil(Math.max(0, T.cmCost - e2) / T.fm.energy));
+  const windowTicks = taps * T.fm.ad + T.cm.ad * Math.max(1, T.casts);
+  const hits = dcHitsBefore(windowTicks, bossFMAD_ticks);
+  return hpNow > T.bossCmDmg + (T.dodgeFM && hits > 0 ? Math.floor(T.bossFmDmg * 0.25) + (hits - 1) * T.bossFmDmg : hits * T.bossFmDmg);
 }
 
 // n boss fast moves taken: their energy and damage. With the Battle Simulator's Dodge FM, one of them
@@ -10560,6 +10584,22 @@ function updateDoubleCatch(p){
   });
 }
 document.addEventListener("change", e => { const m = e.target.id && e.target.id.match(/^(ct\d?)DoubleCatch$/); if(m) updateDoubleCatch(m[1]); });
+// "Fast moves on 1st swap": typed in, a whole number 0 or more. Digits only while typing (anything
+// else is dropped, so it can't go negative or fractional); left blank, it goes back to the last
+// number it had (1 to start).
+document.addEventListener("input", e => {
+  const el = e.target; if(!el.id || !/^ct\d?DcFMs$/.test(el.id)) return;
+  const clean = el.value.replace(/\D/g, "").slice(0, 2);
+  el.classList.toggle("bad", clean !== el.value);
+  if(clean !== el.value){ el.value = clean; setTimeout(() => el.classList.remove("bad"), 600); }
+  if(clean !== "") el.dataset.good = String(parseInt(clean, 10));
+}, true);
+document.addEventListener("change", e => {
+  const el = e.target; if(!el.id || !/^ct\d?DcFMs$/.test(el.id)) return;
+  const n = parseInt(String(el.value).replace(/\D/g, ""), 10);
+  el.value = String(isFinite(n) && n >= 0 ? n : (el.dataset.good || "1"));
+  el.dataset.good = el.value; el.classList.remove("bad");
+}, true);
 // Rejoin time: a 0.5s step from 5.5s to 15.0s (the dropdown only offers those); anything else -
 // say an old link - snaps to the nearest step, and a blank goes back to the 7.0s default
 function clampRejoinSecs(v){
@@ -12895,7 +12935,9 @@ updateCTMode();
           if(other && swapWithMain(other)) tok = teamParty().find(t => roleOf(t) === r && teamPartyLabel(t).replace(/ #\d+$/, "") === was) || other;
           paint(); return; }
         const nt = switchRole(tok, r); if(nt) tok = nt; paint(); return; }
-      if(e.target.closest(".pp-slot")){ later(); return; }
+      // (a tap on one of the lent fields doesn't redraw the profile - that took the field out of the page
+      // for an instant, closing a dropdown as it opened and dropping the focus of a box; its change does)
+      if(e.target.closest(".pp-slot")){ if(!e.target.closest("input, select, textarea, label")) later(); return; }
       const pa = e.target.closest("[data-pa]"); if(!pa) return;
       if(pa.dataset.pa === "remove"){ giveBack(); wrap.remove(); editSetup(S => removeFrom(S, tok)); return; }
       if(pa.dataset.pa === "change") openChange();
