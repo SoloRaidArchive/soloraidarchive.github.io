@@ -800,59 +800,79 @@ body{ background:#20263a; color: var(--text-muted); }
   /* Top counters: the Extreme weather badge is a white icon, so it needs a dark disc in light mode */
   html:not([data-theme="dark"]) #bossCounters .bc-wx[src*="weather-extreme"]{ background:#2d3142; }
 
-  /* The boss's charged moves as tabs, with the submit buttons on the same line */
-  .ctl-row{ display:flex; align-items:flex-end; gap:16px; margin-top:4px; border-bottom:1px solid var(--border); }
+  /* The boss's charged moves as tabs on top of the table's frame, with the submit buttons on the same line */
+  .wrap{ --rt-line:color-mix(in srgb, var(--text) 26%, var(--border)); }
+  .ctl-row{ display:flex; align-items:flex-end; gap:16px; margin-top:4px; }
   .ctl-row .submit-row{ margin:0; padding-bottom:7px; flex:none; }
-  .rt-tabs{ display:flex; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; margin-bottom:-1px; }
+  .rt-tabs{ display:flex; gap:6px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
   .rt-tabs::-webkit-scrollbar{ display:none; }
-  .rt-tabs button{ display:flex; align-items:center; gap:7px; flex:none; background:none; border:0; border-bottom:3px solid transparent; padding:10px 14px;
+  .rt-tabs button{ display:flex; align-items:center; gap:7px; flex:none; padding:9px 14px; background:var(--card); border:1px solid var(--rt-line); border-bottom:0; border-radius:8px 8px 0 0;
     font:700 13px 'Inter',sans-serif; color:var(--text-muted); white-space:nowrap; cursor:pointer; }
   .rt-tabs button:hover{ color:var(--text); }
-  .rt-tabs button[aria-selected="true"]{ color:var(--text); border-color:var(--blue); }
-  .rt-tabs button:focus-visible{ outline:2px solid var(--blue); outline-offset:-2px; border-radius:6px; }
+  .rt-tabs button[aria-selected="true"]{ color:var(--text); background:color-mix(in srgb, var(--blue) 30%, var(--card)); }
+  .rt-tabs button:focus-visible{ outline:2px solid var(--blue); outline-offset:-3px; }
   .rt-tabs em{ font-style:normal; font-size:12px; color:var(--text-dim); }
 
-  /* ---- Routes: a card per route, two to a row, opened in place for the line-up ---- */
-  .rt{ font-size:13px; color:var(--text); }
-  .rt-sec{ margin-top:14px; }
-  .rt-sec h3{ margin:0 0 6px; display:flex; align-items:baseline; gap:6px; font:800 15px 'Manrope',sans-serif; }
+  /* ---- Routes: one framed table, a shaded band per difficulty, each row opened in place ---- */
+  .rt{ font-size:13px; color:var(--text); background:var(--card); border:1px solid var(--rt-line); border-radius:0 8px 8px 8px; overflow:hidden; }
+  .rt > .empty{ padding:22px 14px; }
+  .rt-head, .rt-run > summary{ display:grid; grid-template-columns:minmax(0,1fr) 140px 176px 232px 76px 14px; column-gap:14px; align-items:center; padding:8px 14px; }
+  .rt-head{ font:800 10px 'Manrope',sans-serif; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim); }
+  .rt-sec h3{ margin:0; padding:7px 14px; display:flex; align-items:baseline; gap:6px; font:800 14px 'Manrope',sans-serif;
+    background:color-mix(in srgb, var(--text) 9%, var(--card)); border-top:1px solid var(--rt-line); border-bottom:1px solid var(--rt-line); }
   .rt-sec h3 .st-star{ font:inherit; } .rt-sec h3 em{ font-style:normal; font-weight:600; font-size:13px; color:var(--text-muted); }
-  .rt-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:start; }
-  .rt-run{ min-width:0; background:var(--card); border:1px solid var(--border); border-radius:10px; }
-  .rt-run > summary{ display:flex; align-items:center; gap:10px 14px; padding:9px 12px; list-style:none; cursor:pointer; border-radius:10px; }
+  .rt-run + .rt-run, .rt-more{ border-top:1px solid var(--border); }
+  .rt-run[open]{ background:color-mix(in srgb, var(--text) 4%, transparent); }
+  .rt-run > summary{ grid-template-areas:"wx fm st team vod ch" "who fm st team vod ch"; list-style:none; cursor:pointer; }
   .rt-run > summary::-webkit-details-marker{ display:none; }
   .rt-run > summary:hover{ background:color-mix(in srgb, var(--text) 4%, transparent); }
   .rt-run > summary:focus-visible{ outline:2px solid var(--blue); outline-offset:-2px; }
-  .rt-txt{ flex:1; min-width:0; }
-  .rt-top{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; font-weight:700; }
-  .rt-top .dot{ color:var(--text-dim); } .rt-top .nw{ white-space:nowrap; }
+  .rt-wx{ grid-area:wx; align-self:end; display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; min-width:0; font-weight:700; }
+  .rt-who{ grid-area:who; align-self:start; margin-top:2px; min-width:0; font-size:12.5px; font-weight:500; color:var(--text-muted); overflow-wrap:anywhere; }
+  .rt-who i, .rt-rl b i, .rt-vod i{ color:var(--text-dim); font-weight:500; }
+  .rt-fm{ grid-area:fm; font-weight:600; } .rt-st{ grid-area:st; font-weight:600; } .rt-st.none{ color:var(--text-dim); }
+  .rt-vod{ grid-area:vod; font-weight:700; white-space:nowrap; color:var(--blue); } .rt-vod a{ color:inherit; text-decoration:none; } .rt-vod a:hover{ text-decoration:underline; } .rt-vod i{ font-size:12px; }
+  .rt-chev{ grid-area:ch; color:var(--text-dim); transition:transform .15s; } .rt-run[open] > summary .rt-chev{ transform:rotate(180deg); }
+  .rt-br, .rt-who .few{ display:none; }
   .rt-n{ padding:1px 7px; border-radius:99px; font-size:11px; color:var(--text); background:color-mix(in srgb, var(--text) 10%, transparent); }
-  .rt-who{ margin-top:2px; font-size:12.5px; font-weight:500; color:var(--text-muted); overflow-wrap:anywhere; } .rt-who i, .rt-rl b i{ color:var(--text-dim); font-weight:500; }
-  .rt-run .st-team{ flex:none; max-width:232px; justify-content:flex-end; }   /* six to a line */
+  .rt-run .st-team{ grid-area:team; }
   .rt-run .st-tm{ width:36px; height:36px; } .rt-run .st-tm img{ width:32px; height:32px; }
   .rt-run .st-tm.st-var{ width:auto; height:auto; } .rt-run .st-tm.st-var img{ width:26px; height:26px; }
-  .rt-run .st-tm.st-var::after{ left:auto; right:-2px; }
-  .rt-chev{ flex:none; color:var(--text-dim); transition:transform .15s; } .rt-run[open] > summary .rt-chev{ transform:rotate(180deg); }
   /* only the first few routes of a difficulty until "... more": four on a wide screen, two on a phone */
-  .rt-grid:not(.all) > :nth-child(n+5){ display:none; }
-  .rt-more{ background:none; border:0; padding:8px 12px; font:700 13px 'Inter',sans-serif; color:var(--blue); cursor:pointer; }
-  .rt-more .m2{ display:none; } .rt-more.few{ display:none; }
+  .rt-list:not(.all) > :nth-child(n+5){ display:none; }
+  .rt-more{ display:block; width:100%; text-align:left; background:none; border-width:1px 0 0; padding:7px 14px; font:700 13px 'Inter',sans-serif; color:var(--blue); cursor:pointer; }
+  .rt-more:focus-visible{ outline:2px solid var(--blue); outline-offset:-2px; }
+  .rt-more .m2, .rt-more.few{ display:none; }
   /* opened */
-  .rt-body{ padding:2px 12px 12px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
-  .rt-bm{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+  .rt-body{ padding:4px 14px 14px; display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:12px 28px; align-items:start; }
+  .rt-side{ display:grid; gap:12px; justify-items:stretch; }
+  .rt-bm{ grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
   .rt-bm em{ font:800 10px 'Manrope',sans-serif; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim); font-style:normal; }
-  .rt-rl{ border-top:1px solid var(--border); }
   .rt-rl > div{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:6px 0; border-bottom:1px solid color-mix(in srgb, var(--border) 60%, transparent); }
   .rt-rl .st-watch, .rt-rl .st-novod{ margin-left:auto; } .rt-rl .st-watch{ align-self:center; height:28px; }
   .rt-notes{ border:1px solid var(--border); border-radius:8px; padding:8px 10px; line-height:1.45; overflow-wrap:anywhere; }
   .rt-notes b{ display:block; font:800 11px 'Manrope',sans-serif; color:var(--text-muted); margin-bottom:2px; }
   .rt-body .st-lt{ font-size:12.5px; } .rt-body .st-lt th, .rt-body .st-lt td{ padding-right:8px; } .rt-body .st-lt .r{ padding-right:0; }
   .rt-body .st-pk img{ width:28px; height:28px; }
-  @media (max-width:1100px){
-    .rt-grid{ grid-template-columns:minmax(0,1fr); }
-    .rt-grid:not(.all) > :nth-child(n+3){ display:none; }
-    .rt-more .m4{ display:none; } .rt-more .m2{ display:inline; } .rt-more.few{ display:inline-block; }
+  /* narrow screens: weather and fast move, then raider and strategy, then the team and its VOD */
+  @media (max-width:960px){
+    .rt-head{ display:none; }
+    .rt-sec:first-of-type h3{ border-top:0; }
+    .rt-run > summary{ position:relative; display:flex; flex-wrap:wrap; gap:2px 7px; padding:9px 14px; }
+    .rt-run > summary > *{ order:3; }
+    .rt-run > summary > .rt-wx{ order:1; } .rt-run > summary > .rt-fm{ order:1; }
+    .rt-br{ display:block; flex:0 0 100%; height:0; } .rt-run > summary > .rt-br{ order:2; } .rt-run > summary > .rt-br.b2{ order:4; height:5px; }
+    .rt-run > summary > .st-team{ order:5; max-width:232px; } .rt-run > summary > .rt-vod{ order:5; margin-left:auto; }
+    .rt-who{ margin:0; } .rt-st.none{ display:none; }
+    .rt-fm, .rt-st{ display:flex; align-items:center; gap:7px; font-weight:700; } .rt-st{ font-size:12.5px; font-weight:600; }
+    .rt-fm::before, .rt-st::before{ content:"·"; color:var(--text-dim); }
+    .rt-run > summary > .rt-chev{ position:absolute; right:14px; top:14px; }
+    .rt-who .long{ display:none; } .rt-who .few{ display:inline; }
+    .rt-body{ grid-template-columns:minmax(0,1fr); }
+    .rt-list:not(.all) > :nth-child(n+3){ display:none; }
+    .rt-more .m4{ display:none; } .rt-more .m2{ display:inline; } .rt-more.few{ display:block; }
   }
+  @media (max-width:380px){ .rt-run > summary > .st-team{ max-width:206px; gap:1px; } .rt-run > summary .st-tm:not(.st-var){ width:33px; height:33px; } .rt-run > summary .st-tm:not(.st-var) img{ width:30px; height:30px; } }
   .st-bm{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:2px 6px; font-weight:700; color:var(--text); }
   .st-bm .sl{ color:var(--text-dim); font-weight:600; }
   .st-mv{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
@@ -917,9 +937,7 @@ body{ background:#20263a; color: var(--text-muted); }
   @media (max-width:700px){
     /* the submit buttons above the tabs, which scroll sideways */
     .ctl-row{ flex-direction:column-reverse; align-items:stretch; gap:0; margin-top:0; }
-    .ctl-row .submit-row{ padding:0; }
-    .rt-run > summary{ flex-wrap:wrap; }
-    .rt-run > summary .st-team{ order:3; flex:1 1 100%; max-width:none; justify-content:flex-start; }
+    .ctl-row .submit-row{ padding:0 0 8px; }
     .st-lt thead{ display:none; }
     .st-lt tr{ display:flex; flex-wrap:wrap; align-items:center; column-gap:10px; row-gap:2px; padding:6px 0; border-bottom:1px solid color-mix(in srgb, var(--border) 50%, transparent); }
     .st-lt tr:last-child{ border-bottom:0; }
@@ -1569,12 +1587,13 @@ async function loadRaiders(){
 
 // ---- Runs and routes ----
 const norm = x => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
-// "Varies" is a boss move that doesn't matter, the same as "Any"
-const bossMove = m => /^(any|varies)?$/i.test(String(m || "").trim()) ? "Any" : m.trim();
+// "Varies" is a boss move that doesn't matter, the same as "Any" - but it's shown the way the sheet says it
+const isAny = m => /^(any|varies)?$/i.test(String(m || "").trim());
+const bossMove = m => !isAny(m) ? m.trim() : /varies/i.test(m) ? "Varies" : "Any";
 const STRAT_NAMES = { "ct":"Catch Tank", "catch tank":"Catch Tank", "hs":"Hot Swap", "hotswap":"Hot Swap", "hot swap":"Hot Swap", "dbl ct":"Double CT", "double ct":"Double CT" };
 const stratParts = x => String(x || "").split(/[\/,]/).map(p => p.trim()).filter(Boolean).map(p => STRAT_NAMES[norm(p)] || p);
 function toRun(r, who){
-  return Object.assign({}, r, { d: parseFloat(r.star) || 0, fm: bossMove(r.fm), cm: bossMove(r.cm),
+  return Object.assign({}, r, { d: parseFloat(r.star) || 0, fm: bossMove(r.fm), cm: isAny(r.cm) ? "Any" : r.cm.trim(),
     strat: stratParts(r.strat).join(" / "), who: who(r.link) });
 }
 // [[key, rows], ...] in the order the keys first appear
@@ -1593,7 +1612,7 @@ function routeKey(r){
     stratParts(r.strat).map(norm).sort().join("/"), party].join("#");
 }
 function routesOf(runs){
-  return groupBy(runs, routeKey).flatMap(([, rs]) => rs.some(r => r.fm === "Any") ? [rs] : groupBy(rs, r => norm(r.fm)).map(x => x[1]));
+  return groupBy(runs, routeKey).flatMap(([, rs]) => rs.some(r => isAny(r.fm)) ? [rs] : groupBy(rs, r => norm(r.fm)).map(x => x[1]));
 }
 // The boss's charged moves, most runs first. A run against any move is under every tab.
 function moveTabs(){
@@ -1838,10 +1857,10 @@ function render(){
     return;
   }
   cards.setAttribute("role", "tabpanel"); cards.setAttribute("aria-labelledby", "mt" + TAB);
-  cards.innerHTML = groupBy(tabs[TAB].routes, g => g[0].d).sort((a, b) => b[0] - a[0]).map(([d, list]) => {
+  cards.innerHTML = `<div class="rt-head" aria-hidden="true"><span>Run</span><span>Boss fast move</span><span>Strategy</span><span>Team</span><span>VOD</span></div>` + groupBy(tabs[TAB].routes, g => g[0].d).sort((a, b) => b[0] - a[0]).map(([d, list]) => {
     list.sort((a, b) => b.length - a.length);   // the routes most raiders ran first
     const more = n => `… ${list.length - n} more`;
-    return `<section class="rt-sec"><h3>${starHtml(d || "") || "Unrated"} <span>routes</span> <em>(${list.length})</em></h3><div class="rt-grid">${list.map(routeHtml).join("")}</div>`
+    return `<section class="rt-sec"><h3>${starHtml(d || "") || "Unrated"} <span>routes</span> <em>(${list.length})</em></h3><div class="rt-list">${list.map(routeHtml).join("")}</div>`
       + (list.length > 2 ? `<button type="button" class="rt-more${list.length > 4 ? "" : " few"}" aria-expanded="false"><span class="m4">${more(4)}</span><span class="m2">${more(2)}</span></button>` : "") + `</section>`;
   }).join("");
 }
@@ -1869,25 +1888,32 @@ function lineupHtml(r){
           + `<td class="r"><span class="st-n">${q === "?" ? "Varies" : q}</span></td></tr>`;
       }).join("") + `</tbody></table>`;
 }
-const whoHtml = r => r.who ? `<span data-no-ja>${escapeHtml(r.who)}</span>` : r.link ? "<i>Raider not listed</i>" : "<i>No VOD</i>";
+const whoHtml = r => r.who ? `<span data-no-ja>${escapeHtml(r.who)}</span>` : "<i>Raider not listed</i>";
 const movesetHtml = (fm, cm) => `<span class="st-bm">${moveHtml(fm)}<span class="sl">/</span>${moveHtml(cm)}</span>`;
 const watchHtml = r => r.link ? `<a class="st-watch" href="${escapeHtml(r.link)}" target="_blank" rel="noopener noreferrer"><i>▶</i> Watch on ${vodSource(r.link)}</a>` : '<span class="st-novod">No VOD yet</span>';
 
 function routeHtml(runs){
   const r = runs[0], many = runs.length > 1;
   const names = [...new Set(runs.map(x => x.who).filter(Boolean))];
-  const who = names.length ? `<span data-no-ja>${escapeHtml(names.slice(0, 3).join(", "))}${names.length > 3 ? ` +${names.length - 3}` : ""}</span>` : whoHtml(runs.find(x => x.link) || r);
-  const top = [r.weather || r.ae ? `<span class="st-wx">${weatherHtml(r.weather)}${aeIconHtml(r.ae)}</span>` : "", r.strat ? `<span class="nw">${escapeHtml(r.strat)}</span>` : ""].filter(Boolean).join('<span class="dot">·</span>')
+  const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "");
+  // on a phone the names share a line with the strategy: too many for it become "Multiple authors"
+  const tooLong = names.length > 1 && shown.length + r.strat.length > 34;
+  const who = !names.length ? whoHtml(r) : `<span data-no-ja${tooLong ? ' class="long"' : ""}>${escapeHtml(shown)}</span>${tooLong ? '<span class="few">Multiple authors</span>' : ""}`;
+  // the boss's fast move: shared routes that include an Any / Varies run show that
+  const fm = (runs.find(x => isAny(x.fm)) || r).fm, cm = (runs.find(x => x.cm === "Any") || r).cm;
+  const wx = (r.weather || r.ae ? `<span class="st-wx">${weatherHtml(r.weather)}${aeIconHtml(r.ae)}</span>` : "")
     + (/^elite$/i.test(r.category) ? '<span class="st-elite">ELITE RAID</span>' : "") + (many ? `<span class="rt-n" title="${runs.length} runs">×${runs.length}</span>` : "");
+  const links = runs.filter(x => x.link);
+  const vod = !links.length ? "<i>No VOD</i>" : links.length > 1 ? `▶ ${links.length} VODs` : `<a href="${escapeHtml(links[0].link)}" target="_blank" rel="noopener noreferrer">▶ VOD</a>`;
   // each raider's own boss moveset is listed where they differ
   const differ = new Set(runs.map(x => norm(x.fm) + "/" + norm(x.cm))).size > 1;
   const list = many ? `<div class="rt-rl">${runs.map(x => `<div><b>${whoHtml(x)}</b>${differ ? movesetHtml(x.fm, x.cm) : ""}${watchHtml(x)}</div>`).join("")}</div>` : watchHtml(r);
   const notes = groupBy(runs.filter(x => x.notes), x => x.notes);
   const notesHtml = notes.map(([t, rs]) => `<div class="rt-notes"><b><span>Notes</span>${rs.length < runs.length ? ` (${rs.map(whoHtml).join(", ")})` : ""}</b>${escapeHtml(t)}</div>`).join("");
-  const has = k => (runs.find(x => x[k] === "Any") || r)[k];
-  return `<details class="rt-run"><summary><div class="rt-txt"><div class="rt-top">${top}</div><div class="rt-who">${who}</div></div>`
-    + `<div class="st-team">${teamHtml(r)}</div><span class="rt-chev" aria-hidden="true">▾</span></summary>`
-    + `<div class="rt-body"><div class="rt-bm"><em>Boss moveset</em>${movesetHtml(has("fm"), has("cm"))}</div>${lineupHtml(r)}${list}${notesHtml}</div></details>`;
+  return `<details class="rt-run"><summary><div class="rt-wx">${wx}</div><div class="rt-who">${who}</div><div class="rt-fm">${moveHtml(fm)}</div>`
+    + `<div class="rt-st${r.strat ? "" : " none"}">${escapeHtml(r.strat) || "–"}</div><div class="st-team">${teamHtml(r)}</div><div class="rt-vod">${vod}</div>`
+    + `<span class="rt-chev" aria-hidden="true">▾</span><span class="rt-br"></span><span class="rt-br b2"></span></summary>`
+    + `<div class="rt-body"><div class="rt-bm"><em>Boss moveset</em>${movesetHtml(fm, cm)}</div>${lineupHtml(r)}<div class="rt-side">${list}${notesHtml}</div></div></details>`;
 }
 
 // Delegated, so they survive every re-render.
